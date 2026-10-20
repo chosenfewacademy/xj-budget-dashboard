@@ -1,12 +1,12 @@
-# Audit — Xavier_Budget_Dashboard_v5.html + xj-budget-data.json
+# Audit — Budget Dashboard v5 (single-file app) and its data file
 
 Audited 2026-10-19. The original v5 files were not changed. Severity: **H** high, **M** medium, **L** low.
 
 ## A. Security and privacy
 | # | Sev | Finding |
 |---|-----|---------|
-| A1 | H | **The PIN hash is not secure.** `hashPin()` is unsalted djb2 written in base-36. All 10,000 4-digit PINs can be tried in microseconds. Xavier's stored hash equals `hashPin('<redacted>')`. |
-| A2 | H | **A default PIN is in the source.** `handleCreateNew()` seeds `xavier_johnson` with PIN `<redacted>`, and anyone who reads the HTML can see it. |
+| A1 | H | **The PIN hash is not secure.** `hashPin()` is unsalted djb2 written in base-36. All 10,000 4-digit PINs can be tried in microseconds. The real account's stored hash reverses instantly to its PIN. |
+| A2 | H | **A default PIN is in the source.** `handleCreateNew()` seeds the first account with PIN `<redacted>`, and anyone who reads the HTML can see it. |
 | A3 | H | **The data file is plain JSON.** Anyone with access to the disk or cloud-sync folder can read the full budget, with or without the PIN. The PIN only gates the UI. |
 | A4 | M | **The session skips the PIN.** `sessionStorage.xjb_session` holds only the user id. Reloading the tab, or setting that key by hand, opens the app with no PIN. There is no lock or auto-lock, only "Sign out". |
 | A5 | M | **Data is put straight into HTML and handlers.** `esc()` does not escape quotes, and ids and labels are placed inside `onclick="…('${id}')"` strings. A crafted data file could inject script (XSS). |
@@ -16,7 +16,7 @@ Audited 2026-10-19. The original v5 files were not changed. Severity: **H** high
 ## B. Bugs
 | # | Sev | Finding |
 |---|-----|---------|
-| B1 | H | **Missing months are filled with a hardcoded template.** `loadCurrentMonth()` inserts `xavierBudget()`, a stale June template with income 7600 and different items, for *any* missing month. It does not copy the previous month. `chgMonth()` then writes it to disk at once, so just browsing forward or backward permanently adds junk months. |
+| B1 | H | **Missing months are filled with a hardcoded template.** `loadCurrentMonth()` inserts a hardcoded per-user template (stale income and items) for *any* missing month. It does not copy the previous month. `chgMonth()` then writes it to disk at once, so just browsing forward or backward permanently adds junk months. |
 | B2 | H | **"Reset month" replaces real data with that same hardcoded template.** |
 | B3 | M | **Month keys are 0-based (`getMonth()`), but the README says `YYYY_M` without saying so.** `2026_9` = **October**, `2026_6` = **July**. The file holds June–October 2026 (`2026_5`…`2026_9`). Anyone editing the JSON by hand would read them as May–September. |
 | B4 | M | **Changing the monthly amount of a split item does not update `pc1amt`/`pc2amt`.** The split goes out of balance without notice, and the paycheck view and totals then use the stale split amounts. |
@@ -29,17 +29,18 @@ Audited 2026-10-19. The original v5 files were not changed. Severity: **H** high
 | B11 | L | The browser check blocks the app entirely when the File System Access API is missing. There is no fallback. |
 | B12 | L | Every keystroke-level mutation triggers a full re-render and a full file write. This is acceptable but heavy. |
 
-## C. Data integrity (xj-budget-data.json)
+## C. Data integrity (private household data file — specifics withheld)
+The audit ran against a real household file, which is **not** published. Below are the kinds of problems found, without the data itself.
 | # | Sev | Finding |
 |---|-----|---------|
-| C1 | M | **`2026_6` (July) has 11 item names that appear twice in the same category.** Tolls, Tags, Car Maintenance, Gasoline, Car Insurance, Eating Out (95 / 100), Personal Hygiene, Personal Needs (100 / 92), Planet Fitness (35 / 30), Spotify, iCloud Storage. **In every pair one copy is owner `p1` and the other `p2`**, usually on the other paycheck. Item ids are all unique. July is also the only month whose total is exactly $8,000.00, matching its $8,000 income. These look like deliberate per-partner copies, not accidental duplicates, but the UI gave no hint either way. v6 lists them as "same name for both partners" with a Remove button and does not count them as errors. True duplicates (same name *and* same owner) are flagged as errors; there are none in the file. |
-| C2 | M | **`2026_6.pcChecked` has 9 ticks for item ids that no longer exist** (orphans). Its 83 ticks therefore overstate progress. v6 removes them on import and records this in the import log. |
-| C3 | L | **`2026_5` (June) has 54 items with no `owner`.** v5 showed them as P1 only at render time. v6 sets them to `p1` on import and records it. |
-| C4 | L | **`2026_7`, `2026_8` and `2026_9` are byte-identical copies of `2026_5` apart from owners.** Each has $237.15 unassigned (7,600 − 7,362.85), and that amount was never shown anywhere. |
-| C5 | OK | No split items in the file, so no PC1+PC2 mismatches. Every `alloc` totals 100%. In every month PC1+PC2 = income. |
-| C6 | L | `accounts[].pinHash` is the weak hash from A1. v6 does not import it. |
+| C1 | M | **One month repeats several item names inside the same category.** In every pair, one copy is owned by `p1` and the other by `p2`, usually on the other paycheck. Item ids are all unique, and that month's total exactly matches its income. These look like deliberate per-partner copies, but v5 gave no hint either way. v6 lists them as "same name for both partners" (info only, each with a Remove button). True duplicates (same name **and** same owner) are flagged as errors. |
+| C2 | M | **One month's `pcChecked` has ticks for item ids that no longer exist**, so its checklist progress was overstated. v6 removes these on import and logs it. |
+| C3 | L | **One month has items with no `owner`.** v5 only assumed P1 at render time. v6 sets them to `p1` on import and logs it. |
+| C4 | L | **Several months are identical copies of an earlier month**, each with an unassigned remainder that v5 never showed. |
+| C5 | OK | No split items, so no PC1+PC2 mismatches. Every `alloc` totals 100%. In every month PC1+PC2 = income. |
+| C6 | L | `accounts[].pinHash` uses the weak hash from A1. v6 does not import it. |
 
-> **About "July shows $237.15 unassigned":** with v5's 0-based keys, July is `2026_6`, which has **$0.00** unassigned (8,000 income, 8,000 assigned, including the C1 pairs). The **$237.15** appears in `2026_5` / `2026_7` / `2026_8` / `2026_9` = June, August, September and October. If you've been reading keys as 1-based, "2026_7" looks like July, which explains the mix-up. v6 keeps v5's 0-based keys so existing files open unchanged, and always shows month names in the UI.
+> **Month keys are 0-based** (`YYYY_M`, M = JavaScript `getMonth()`), so `2026_6` is **July**, not June. Reading the keys as 1-based shifts every month by one, which explains "the wrong month shows the unassigned amount". v6 keeps 0-based keys for compatibility and always shows month names.
 
 ## D. UI / UX and accessibility
 | # | Sev | Finding |

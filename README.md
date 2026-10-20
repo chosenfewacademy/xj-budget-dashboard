@@ -3,9 +3,22 @@
 A single-file household budget app for two partners. Plain HTML, CSS and JS: **no server, no npm, no build step, no network.** Open `Budget_Dashboard_v6.html` from disk in Chrome or Edge on your PC.
 
 ## Features
-- **Buckets → categories → items** for Needs, Savings and Wants. Each item has an owner (Partner 1, Partner 2 or Shared), a paycheck (PC #1, PC #2 or **Split**), a monthly amount, and the annual amount and % of income worked out for you.
+- **Buckets → categories → items** for Needs, Savings and Wants. Each item has a paycheck (PC #1, PC #2 or **Split**), a monthly amount, and the annual amount and % of income worked out for you.
+- **Partner columns.** Inside every category, Partner 1, Partner 2 and **Shared** bills sit in three side-by-side columns, each with its own subtotal and count.
+  - "+ Add bill" at the bottom of a column creates the bill with that owner.
+  - On tablets (≤1100 px) the two partner columns stay side by side and Shared spans the full width underneath.
+  - On phones (≤640 px) the three columns stack.
+- **Drag and drop (mouse, pen and touch).** Grab a bill by its **⠿** handle and drop it:
+  - higher or lower in the same column, to reorder;
+  - in the other partner's or the Shared column, which changes the owner;
+  - in any other category's column on the page;
+  - on **Needs / Savings / Wants** in the sidebar (or the bottom bar on phones), which moves it to that bucket's first category and keeps the owner.
+
+  While you drag, the target column is outlined in gold, a gold line marks where the bill will land, and the page scrolls when you drag near the top or bottom edge. Esc cancels.
+  - Drag uses Pointer Events, not HTML5 drag and drop, so it works on phones.
+  - Keyboard fallback: the small ↑/↓ buttons, plus the ⇄ "move to category › owner" menu, on each bill. They brighten on hover or focus.
 - **Split validation.** Editing one half of a split sets the other half, so PC1 + PC2 always equals the monthly amount. Changing the monthly amount rescales the split. Mismatches from older data are flagged and have a one-click **Fix**.
-- **Unassigned dollars are always visible.** A pill in the header reads "$237.15 unassigned", "✓ Every dollar assigned" or "$X over-assigned". KPI cards and each paycheck card also show what is left.
+- **Unassigned dollars are always visible.** A pill in the header reads "$120.00 unassigned", "✓ Every dollar assigned" or "$X over-assigned". KPI cards and each paycheck card also show what is left.
 - **Paycheck split view with checklists.** Progress and Check all / Uncheck all are per paycheck. Each half of a split item has its own tick.
 - **Allocation framework** with presets (75·15·10, 50·30·20 …), live dollar targets and bucket-vs-target bars.
 - **Data health page.** Flags true duplicates, same-name per-partner pairs, split mismatches, paychecks ≠ income and allocation ≠ 100%. It also lists every repair made automatically at import.
@@ -19,9 +32,9 @@ A single-file household budget app for two partners. Plain HTML, CSS and JS: **n
 1. Put `Budget_Dashboard_v6.html` somewhere permanent, e.g. `Documents\Budget\`.
 2. Double-click it, or right-click → Open with → Chrome / Edge. The address bar shows `file:///C:/…`, which is expected.
 3. **First run, migrating from v5:**
-   1. Go to **Import / open file** and choose your old `xj-budget-data.json`.
-   2. Pick the account (Xavier Johnson), choose a username (e.g. `xavier`) and a new 4–8 digit passcode, and tick the warning.
-   3. Click **Import into new user**. Chrome asks where to save the new encrypted file; the suggested name is `xavier-budget-data.json`.
+   1. Go to **Import / open file** and choose your old v5 data file .
+   2. Pick the account (Alex Doe), choose a username (e.g. `alex`) and a new 4–8 digit passcode, and tick the warning.
+   3. Click **Import into new user**. Chrome asks where to save the new encrypted file; the suggested name is `alex-budget-data.json`.
 
    The old file is never modified. The old v5 PIN is discarded. Automatic repairs (stale checklist ticks, missing owners) are listed under **Health**.
 4. **First run, new user:** go to **New user** and enter a username, a display name and a passcode (twice). Then choose where to save `<username>-budget-data.json`.
@@ -42,7 +55,7 @@ The app still works:
 - Use ‹ › to move between months. The app opens on the current calendar month.
 - **Moving to a month that doesn't exist yet** (with an earlier month on file) creates it automatically by copying the **latest earlier month**. Income, paychecks, allocation, partners, buckets, categories and items are all copied. **Item ids are kept**, so the same bill can be traced across months. **Paycheck checklists are reset.**
 - **An existing month is never overwritten.** Rollover only fills gaps.
-- **Carry-over offer.** If the previous month had unassigned money (e.g. October's $237.15), the new month shows a banner: *Carry over $237.15* or *No thanks*. Accepting adds a visible **Carry-over** line (Income + Carry-over = Available). It is added to Paycheck #1's remaining amount and can be removed later. Because the app is a *plan*, not a transaction tracker, it only knows about *planned-but-unassigned* money. Accept only if that money is really still in your account.
+- **Carry-over offer.** If the previous month had unassigned money (e.g. October's $120.00), the new month shows a banner: *Carry over $120.00* or *No thanks*. Accepting adds a visible **Carry-over** line (Income + Carry-over = Available). It is added to Paycheck #1's remaining amount and can be removed later. Because the app is a *plan*, not a transaction tracker, it only knows about *planned-but-unassigned* money. Accept only if that money is really still in your account.
 - Moving to a month **before your first budget** creates nothing. You get the choice of *Copy structure from …*, *Start blank*, or *Go to first month*.
 
 ## Data format
@@ -55,7 +68,7 @@ The app still works:
 {
   "format": "xj-budget-encrypted",
   "version": 1,
-  "user": "xavier",
+  "user": "alex",
   "savedAt": "2026-10-19T23:13:56.036Z",
   "kdf":    { "name": "PBKDF2", "hash": "SHA-256", "iterations": 600000, "salt": "<base64, 16 bytes>" },
   "cipher": { "name": "AES-GCM", "iv": "<base64, 12 bytes>", "aad": "format:user" },
@@ -73,11 +86,11 @@ The app still works:
 {
   "format": "xj-budget-plain",
   "version": 6,
-  "userId": "xavier",
-  "displayName": "Xavier Johnson",
+  "userId": "alex",
+  "displayName": "Alex Doe",
   "lastSaved": "…",
   "months": { "2026_9": { /* Month */ } },
-  "importLog": { "at": "…", "from": "v5", "sourceAccount": "xavier_johnson", "fixes": ["…"] }
+  "importLog": { "at": "…", "from": "v5", "sourceAccount": "old_account_id", "fixes": ["…"] }
 }
 ```
 The exported backup also contains `accounts` (without PIN hashes) and `budgets: { "<username>": months }`, a v5-shaped copy of the same months. The **Import** tab accepts v5 files, v6 plain backups and v6 encrypted files.
@@ -85,11 +98,11 @@ The exported backup also contains `accounts` (without PIN hashes) and `budgets: 
 ### Month
 ```json
 {
-  "partners": { "p1": "Xavier", "p2": "Mckayla" },
+  "partners": { "p1": "Alex", "p2": "Sam" },
   "income": 7600, "paycheck1": 3800, "paycheck2": 3800,
   "alloc": { "needs": 75, "savings": 15, "wants": 10 },
   "pcChecked": { "rent": true, "u123@1": true },
-  "carryover": { "from": "2026_9", "amt": 237.15, "applied": true, "decided": true },
+  "carryover": { "from": "2026_9", "amt": 120.00, "applied": true, "decided": true },
   "rolledFrom": "2026_9", "createdAt": "…", "rolloverSeen": true,
   "buckets": [
     { "id": "needs", "label": "Needs / Essentials", "color": "#10d98c",
@@ -108,5 +121,6 @@ The exported backup also contains `accounts` (without PIN hashes) and `budgets: 
 - `unit.js` covers rollover, never-overwrite, carry-over maths and split detection. It expects the first script section extracted to a `.js` file; see the comment in the file.
 - `test.js fsa|nofsa` is the end-to-end run, with the file picker mocked by the Origin Private File System, or with no File System Access API.
 - `open.js` opens an encrypted file in a fresh browser profile.
+- `dnd.js` covers the partner columns and drag and drop: desktop mouse (reorder, partner → partner, category → category, drop on a sidebar bucket, Esc cancel, add-in-column, keyboard fallback, persistence after lock/unlock) and touch on a 390 px phone via CDP touch events.
 
 The tests need `npm i playwright-core` in a scratch folder. The app itself needs nothing installed.

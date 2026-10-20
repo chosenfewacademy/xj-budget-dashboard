@@ -162,6 +162,43 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h3{margin-bottom:10px;font-family:var(--serif)}
 .menu-list{display:flex;flex-direction:column;gap:8px}
 .menu-list .btn{text-align:left}
+/* partner columns */
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.ocol{border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0;transition:background .12s,box-shadow .12s}
+.ocol:last-child{border-right:none}
+.ocol-shared{background:rgba(255,255,255,.015)}
+.ohead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px}
+.oname{font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
+.ocol-p1 .oname{color:#93c5fd}.ocol-p2 .oname{color:#f9a8d4}.ocol-shared .oname{color:#c4b5fd}
+.osub{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
+.ocount{font-size:11px;background:var(--surface3);border-radius:8px;padding:0 6px}
+.olist{flex:1;min-height:46px;padding:4px 0}
+.oempty{padding:12px;color:var(--muted);font-size:12px;text-align:center;border:1px dashed var(--border);margin:6px 10px;border-radius:8px}
+.item{padding:6px 10px 6px 4px;border-bottom:1px solid var(--border);background:var(--surface)}
+.ocol-shared .item{background:transparent}
+.item.dup{background:rgba(251,191,36,.06)}
+.irow1,.irow2{display:flex;align-items:center;gap:6px;min-width:0}
+.irow2{padding-left:26px;margin-top:3px;flex-wrap:wrap}
+.iname{flex:1;min-width:0;background:transparent!important;border-color:transparent!important;font-weight:600;padding:5px 6px}
+.iname:hover,.iname:focus{border-color:var(--border2)!important;background:var(--surface2)!important}
+.item input.amt{width:96px;padding:5px 7px}
+.irow2 select{padding:3px 6px;font-size:12px}
+.imeta{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.drag-h{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);font-size:18px;line-height:1;padding:8px 5px;border-radius:6px;flex-shrink:0}
+.drag-h:hover{color:var(--gold);background:var(--surface3)}
+.kbd-ctrl{display:inline-flex;align-items:center;gap:0;opacity:.35;transition:opacity .15s}
+.kbd-ctrl .icon-btn{padding:1px 4px;font-size:11px}
+.item:hover .kbd-ctrl,.gh:hover .kbd-ctrl,.kbd-ctrl:focus-within{opacity:1}
+.mv-sel{width:34px;padding:1px 2px!important;font-size:11px!important;background:transparent!important;border-color:transparent!important}
+.dnd-hint{text-transform:none;letter-spacing:0;font-weight:500}
+body.dnd-on,body.dnd-on *{cursor:grabbing!important;user-select:none}
+.dnd-ghost{position:fixed;left:0;top:0;z-index:200;pointer-events:none;opacity:.92;box-shadow:0 14px 40px rgba(0,0,0,.6);border:1px solid var(--gold)!important;border-radius:10px;background:var(--surface3)!important}
+.dnd-src{opacity:.35}
+.drop-hot{background:rgba(240,180,41,.07)!important;box-shadow:inset 0 0 0 2px var(--gold)}
+.ni.drop-hot{background:rgba(240,180,41,.18)!important}
+.drop-ind{height:3px;background:var(--gold);border-radius:2px;margin:2px 10px;box-shadow:0 0 8px var(--gold)}
+@media (max-width:1100px){.cols{grid-template-columns:1fr 1fr}.ocol-shared{grid-column:1/-1;border-top:1px solid var(--border)}.ocol:nth-child(2){border-right:none}}
+@media (max-width:640px){.cols{grid-template-columns:1fr}.ocol{border-right:none;border-top:1px solid var(--border)}.ocol:first-child{border-top:none}.kbd-ctrl{opacity:.6}.imeta{display:none}}
 @media (max-width:860px){
   #app{flex-direction:column}
   .sb{position:fixed;bottom:0;top:auto;left:0;right:0;width:100%;height:auto;z-index:50;border-right:none;border-top:1px solid var(--border);flex-direction:row}
@@ -201,7 +238,7 @@ dialog h3{margin-bottom:10px;font-family:var(--serif)}
     <div class="lbody">
       <section id="pane-sign" role="tabpanel" aria-labelledby="tab-sign">
         <div class="ulist" id="ulist"></div>
-        <div id="noUsers" class="empty hidden">No users on this browser yet.<br>Create a <strong>New user</strong>, or <strong>Import</strong> your existing <code>xj-budget-data.json</code>.</div>
+        <div id="noUsers" class="empty hidden">No users on this browser yet.<br>Create a <strong>New user</strong>, or <strong>Import</strong> your existing v5 data file.</div>
         <form id="signForm" class="hidden" autocomplete="off">
           <div class="field">
             <label for="signPin">Passcode for <strong id="signName"></strong></label>
@@ -214,8 +251,8 @@ dialog h3{margin-bottom:10px;font-family:var(--serif)}
       </section>
       <section id="pane-create" role="tabpanel" aria-labelledby="tab-create" class="hidden">
         <form id="createForm" autocomplete="off">
-          <div class="field"><label for="cUser">Username (letters, numbers, _ or -)</label><input id="cUser" type="text" required placeholder="xavier"></div>
-          <div class="field"><label for="cName">Display name</label><input id="cName" type="text" placeholder="Xavier Johnson"></div>
+          <div class="field"><label for="cUser">Username (letters, numbers, _ or -)</label><input id="cUser" type="text" required placeholder="alex"></div>
+          <div class="field"><label for="cName">Display name</label><input id="cName" type="text" placeholder="Alex Doe"></div>
           <div class="row">
             <div class="field" style="flex:1"><label for="cPin">Passcode (4–8 digits)</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
             <div class="field" style="flex:1"><label for="cPin2">Repeat passcode</label><input id="cPin2" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
@@ -234,7 +271,7 @@ dialog h3{margin-bottom:10px;font-family:var(--serif)}
           <div id="iInfo" class="info hidden" aria-live="polite"></div>
           <div id="iPlain" class="hidden">
             <div class="field"><label for="iAcc">Account inside the file</label><select id="iAcc"></select></div>
-            <div class="field"><label for="iUser">New username</label><input id="iUser" type="text" placeholder="xavier"></div>
+            <div class="field"><label for="iUser">New username</label><input id="iUser" type="text" placeholder="alex"></div>
             <div class="field"><label for="iName">Display name</label><input id="iName" type="text"></div>
             <div class="row">
               <div class="field" style="flex:1"><label for="iPin">New passcode (4–8 digits)</label><input id="iPin" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
@@ -452,6 +489,22 @@ function healthIssues(m){
   return out;
 }
 const realIssues=m=>healthIssues(m).filter(x=>x.type!=='samename');
+// Move an item to (bucket, group, owner), inserted before item `beforeId` (or after the owner's last item when null).
+// Used by drag & drop, the keyboard ↑/↓ buttons and the "move to" fallback menu. Returns the moved item or null.
+function moveItem(m,from,to){
+  const fb=m.buckets.find(x=>x.id===from.b),sg=fb&&fb.groups.find(x=>x.id===from.g);
+  const tb=m.buckets.find(x=>x.id===to.b),dg=tb&&tb.groups.find(x=>x.id===to.g);
+  if(!sg||!dg||!['p1','p2','shared'].includes(to.owner)) return null;
+  const ix=sg.items.findIndex(x=>x.id===from.i);if(ix<0) return null;
+  if(to.beforeId===from.i) return sg.items[ix];
+  const [it]=sg.items.splice(ix,1);
+  it.owner=to.owner;
+  let at=-1;
+  if(to.beforeId) at=dg.items.findIndex(x=>x.id===to.beforeId);
+  if(at<0){at=dg.items.length;for(let k=dg.items.length-1;k>=0;k--){if(dg.items[k].owner===to.owner){at=k+1;break;}}}
+  dg.items.splice(at,0,it);
+  return it;
+}
 function prevExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko<o&&(!best||ko>keyOrd(best)))best=k;}return best;}
 function nextExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko>o&&(!best||ko<keyOrd(best)))best=k;}return best;}
 // ROLLOVER: copy a month's structure into a missing month; reset checklists; NEVER overwrite.
@@ -734,7 +787,7 @@ function renderNav(m){
     const b=m&&m.buckets.find(x=>x.id===id);
     const right=b?`<span class="ntot">${money(bucketTotal(b))}</span>`:(id==='health'&&issues?`<span class="badge" title="${issues} issue(s)">${issues}</span><span class="sr"> issues</span>`:'');
     const icon=BUCKET_META[id]?`<span class="dot" style="background:${BUCKET_META[id].color}" aria-hidden="true"></span>`:`<span aria-hidden="true">${ic}</span>`;
-    return `<button class="ni" data-act="go" data-s="${id}" ${S.screen===id?'aria-current="page"':''}>${icon}<span>${l}</span>${right}</button>`;
+    return `<button class="ni" data-act="go" data-s="${id}" ${BUCKET_META[id]?'data-drop-bucket="'+id+'"':''} ${S.screen===id?'aria-current="page"':''}>${icon}<span>${l}</span>${right}</button>`;
   }).join('');
 }
 function renderMissing(){
@@ -785,48 +838,53 @@ function renderOverview(m,t){
   return h;
 }
 const ownerName=(m,o)=>o==='p2'?m.partners.p2:o==='shared'?'Shared':m.partners.p1;
+const OWNERS=['p1','p2','shared'];
 function renderBucket(m,bid,t){
   const b=m.buckets.find(x=>x.id===bid);const act=bucketTotal(b),tp=m.alloc[bid]||0,tgt=r2(t.available*tp/100),d=r2(tgt-act);
-  const dupIds=new Set(healthIssues(m).filter(x=>x.type==='dup').flatMap(x=>x.list.slice(1).map(y=>y.i.id)));
-  const moveOpts=gid=>m.buckets.flatMap(bb=>bb.groups.filter(gg=>gg.id!==gid).map(gg=>`<option value="${esc(bb.id+'|'+gg.id)}">${esc(bb.label.split(' ')[0])} › ${esc(gg.label)}</option>`)).join('');
+  const dupIds=new Set(realIssues(m).filter(x=>x.type==='dup').flatMap(x=>x.list.slice(1).map(y=>y.i.id)));
+  const moveOpts=(gid,own)=>m.buckets.flatMap(bb=>bb.groups.flatMap(gg=>OWNERS.filter(o=>!(gg.id===gid&&o===own)).map(o=>`<option value="${esc(bb.id+'|'+gg.id+'|'+o)}">${esc(bb.label.split(' ')[0])} › ${esc(gg.label)} › ${esc(ownerName(m,o))}</option>`))).join('');
   let h=`<div class="kg"><div class="kc" style="--ac:${esc(b.color)}"><div class="kl">Assigned</div><div class="kv" style="color:${esc(b.color)}">${money(act)}</div></div>
     <div class="kc"><div class="kl">Target (${tp}%)</div><div class="kv">${money(tgt)}</div></div>
     <div class="kc" style="--ac:${d>=0?'var(--green)':'var(--red)'}"><div class="kl">${d>=0?'Room left in target':'Over target'}</div><div class="kv ${d>=0?'pos':'neg'}">${money(Math.abs(d))}</div></div>
     <div class="kc" style="--ac:var(--gold)"><div class="kl">Month unassigned</div><div class="kv ${unCls(t.unassigned)}">${money(t.unassigned)}</div></div></div>
-    <div class="sec-title">Categories</div>`;
+    <div class="sec-title">Categories <span class="dnd-hint">· drag <span aria-hidden="true">⠿</span> to move a bill between partners, categories or buckets (sidebar)</span></div>`;
   if(!b.groups.length) h+=`<div class="card empty">No categories yet. Add one below to start budgeting ${esc(b.label)}.</div>`;
   b.groups.forEach((g,gi)=>{
     const tot=r2(g.items.reduce((s,i)=>s+i.amt,0));
-    const by={p1:0,p2:0,shared:0};g.items.forEach(i=>by[i.owner]=r2(by[i.owner]+i.amt));
     const col=S.collapsed.has(g.id),G=`data-b="${bid}" data-g="${esc(g.id)}"`;
-    h+=`<section class="grp${col?' collapsed':''}" aria-label="${esc(g.label)}"><div class="gh">
+    h+=`<section class="grp${col?' collapsed':''}" aria-label="${esc(g.label)}" data-drop-group="1" ${G}><div class="gh">
       <button class="icon-btn" data-act="collapse" ${G} aria-expanded="${!col}" aria-label="${col?'Expand':'Collapse'} ${esc(g.label)}">${col?'▸':'▾'}</button>
       <input class="glabel" type="text" value="${esc(g.label)}" aria-label="Category name" data-act="glabel" ${G}>
       <span class="muted" style="font-size:12px">${g.items.length} item${g.items.length===1?'':'s'}</span>
       <span class="gtot" style="color:${esc(b.color)}">${money(tot)}</span>
-      <button class="icon-btn" data-act="gmove" ${G} data-d="-1" ${gi===0?'disabled':''} aria-label="Move category up">↑</button>
-      <button class="icon-btn" data-act="gmove" ${G} data-d="1" ${gi===b.groups.length-1?'disabled':''} aria-label="Move category down">↓</button>
+      <span class="kbd-ctrl"><button class="icon-btn" data-act="gmove" ${G} data-d="-1" ${gi===0?'disabled':''} aria-label="Move category up">↑</button><button class="icon-btn" data-act="gmove" ${G} data-d="1" ${gi===b.groups.length-1?'disabled':''} aria-label="Move category down">↓</button></span>
       <button class="icon-btn del" data-act="gdel" ${G} aria-label="Delete category ${esc(g.label)}">✕</button></div>
-      <div class="gbody"><div class="gsub"><span>${esc(m.partners.p1)}: ${money(by.p1)}</span><span>${esc(m.partners.p2)}: ${money(by.p2)}</span><span>Shared: ${money(by.shared)}</span><span>${t.available>0?pct(tot/t.available*100):'0%'} of income</span></div>`;
-    if(!g.items.length) h+=`<div class="empty">No items in this category yet.</div>`;
-    else{
-      h+=`<table class="items"><thead><tr><th>Item</th><th>Owner</th><th>Paycheck</th><th class="num">Monthly</th><th class="num">Annual</th><th class="num">% inc.</th><th class="num"><span class="sr">Actions</span></th></tr></thead><tbody>`;
-      g.items.forEach((i,ii)=>{
+      <div class="gbody"><div class="cols">`;
+    OWNERS.forEach(o=>{
+      const its=g.items.filter(i=>i.owner===o),sub=r2(its.reduce((s,i)=>s+i.amt,0));
+      h+=`<div class="ocol ocol-${o}" data-drop="1" ${G} data-o="${o}" role="group" aria-label="${esc(ownerName(m,o))} — ${esc(g.label)}">
+        <div class="ohead"><span class="oname">${o==='shared'?'⇆ ':''}${esc(ownerName(m,o))}</span><span class="osub">${money(sub)}</span><span class="muted ocount">${its.length}</span></div>
+        <div class="olist">`;
+      if(!its.length) h+=`<div class="oempty">${o==='shared'?'No shared bills':'No bills for '+esc(ownerName(m,o))} — drop here or add</div>`;
+      its.forEach((i,ii)=>{
         const A=`${G} data-i="${esc(i.id)}"`;
         const sd=i.pc==='split'?r2(i.pc1amt+i.pc2amt-i.amt):0,bad=Math.abs(sd)>0.004,dup=dupIds.has(i.id);
-        h+=`<tr class="${dup?'dup':''}">
-          <td class="c-name"><input type="text" value="${esc(i.label)}" aria-label="Item name" data-act="ilabel" ${A}>${dup?'<span class="tag" style="background:#fbbf2433;color:var(--amber)">possible duplicate</span>':''}</td>
-          <td><select aria-label="Owner of ${esc(i.label)}" data-act="iowner" ${A}>${['p1','p2','shared'].map(o=>`<option value="${o}"${i.owner===o?' selected':''}>${esc(ownerName(m,o))}</option>`).join('')}</select></td>
-          <td><div class="split${bad?' bad':''}"><select aria-label="Paycheck for ${esc(i.label)}" data-act="ipc" ${A}><option value="1"${i.pc===1?' selected':''}>PC #1</option><option value="2"${i.pc===2?' selected':''}>PC #2</option><option value="split"${i.pc==='split'?' selected':''}>Split</option></select>
-            ${i.pc==='split'?`<input type="number" step="0.01" min="0" value="${i.pc1amt}" aria-label="Paycheck 1 share of ${esc(i.label)}" data-act="isplit" data-n="1" ${A}><input type="number" step="0.01" min="0" value="${i.pc2amt}" aria-label="Paycheck 2 share of ${esc(i.label)}" data-act="isplit" data-n="2" ${A}>${bad?`<span class="split-msg" role="alert">PC1+PC2 is ${money(Math.abs(sd))} ${sd>0?'over':'short'} <button class="btn sm" data-act="fixsplit" ${A}>Fix</button></span>`:''}`:''}</div></td>
-          <td class="num"><input class="amt" type="number" step="0.01" min="0" value="${i.amt}" aria-label="Monthly amount for ${esc(i.label)}" data-act="iamt" ${A}></td>
-          <td class="num c-annual muted">${money(i.amt*12)}</td>
-          <td class="num c-pct muted">${t.available>0?(i.amt/t.available*100).toFixed(1)+'%':'—'}</td>
-          <td class="num"><select aria-label="Move ${esc(i.label)} to another category" title="Move to another category" data-act="imove" ${A} style="width:44px;padding:3px"><option value="">⇄</option>${moveOpts(g.id)}</select><button class="icon-btn" data-act="imv" data-d="-1" ${A} ${ii===0?'disabled':''} aria-label="Move ${esc(i.label)} up">↑</button><button class="icon-btn del" data-act="idel" ${A} aria-label="Delete ${esc(i.label)}">✕</button></td></tr>`;
+        h+=`<div class="item${dup?' dup':''}" data-item="1" ${A}>
+          <div class="irow1"><span class="drag-h" data-drag="1" ${A} title="Drag to move" aria-hidden="true">⠿</span>
+            <input class="iname" type="text" value="${esc(i.label)}" aria-label="Item name (${esc(ownerName(m,o))})" data-act="ilabel" ${A}>
+            <input class="amt" type="number" step="0.01" min="0" value="${i.amt}" aria-label="Monthly amount for ${esc(i.label)}" data-act="iamt" ${A}></div>
+          <div class="irow2"><div class="split${bad?' bad':''}"><select aria-label="Paycheck for ${esc(i.label)}" data-act="ipc" ${A}><option value="1"${i.pc===1?' selected':''}>PC #1</option><option value="2"${i.pc===2?' selected':''}>PC #2</option><option value="split"${i.pc==='split'?' selected':''}>Split</option></select>
+            ${i.pc==='split'?`<input type="number" step="0.01" min="0" value="${i.pc1amt}" aria-label="Paycheck 1 share of ${esc(i.label)}" data-act="isplit" data-n="1" ${A}><input type="number" step="0.01" min="0" value="${i.pc2amt}" aria-label="Paycheck 2 share of ${esc(i.label)}" data-act="isplit" data-n="2" ${A}>`:''}</div>
+            <span class="imeta">${money(i.amt*12)}/yr · ${t.available>0?(i.amt/t.available*100).toFixed(1)+'%':'—'}</span>
+            ${dup?'<span class="tag" style="background:#fbbf2433;color:var(--amber)">possible duplicate</span>':''}
+            <span class="kbd-ctrl"><button class="icon-btn" data-act="imv" data-d="-1" ${A} ${ii===0?'disabled':''} aria-label="Move ${esc(i.label)} up">↑</button><button class="icon-btn" data-act="imv" data-d="1" ${A} ${ii===its.length-1?'disabled':''} aria-label="Move ${esc(i.label)} down">↓</button><select class="mv-sel" aria-label="Move ${esc(i.label)} to another category or partner" title="Move to…" data-act="imove" ${A}><option value="">⇄</option>${moveOpts(g.id,o)}</select></span>
+            <button class="icon-btn del" data-act="idel" ${A} aria-label="Delete ${esc(i.label)}">✕</button></div>
+            ${bad?`<div class="split-msg" role="alert">PC1+PC2 is ${money(Math.abs(sd))} ${sd>0?'over':'short'} <button class="btn sm" data-act="fixsplit" ${A}>Fix</button></div>`:''}
+        </div>`;
       });
-      h+=`</tbody></table>`;
-    }
-    h+=`<button class="addrow" data-act="iadd" ${G}>+ Add item to ${esc(g.label)}</button></div></section>`;
+      h+=`</div><button class="addrow" data-act="iadd" ${G} data-o="${o}">+ Add ${o==='shared'?'shared bill':'bill for '+esc(ownerName(m,o))}</button></div>`;
+    });
+    h+=`</div></div></section>`;
   });
   h+=`<button class="btn" data-act="gadd" data-b="${bid}" style="width:100%;border-style:dashed">+ Add category</button>`;
   return h;
@@ -914,9 +972,10 @@ document.addEventListener('click',async e=>{
     case 'gmove':{const b=m.buckets.find(x=>x.id===d.b);const ix=b.groups.findIndex(g=>g.id===d.g),to=ix+(+d.d);if(to<0||to>=b.groups.length)break;[b.groups[ix],b.groups[to]]=[b.groups[to],b.groups[ix]];changed();break;}
     case 'gdel':{const b=m.buckets.find(x=>x.id===d.b);const g=fG(m,d.b,d.g);if(!g||!confirm(g.items.length?`Delete “${g.label}” and its ${g.items.length} item(s) from ${keyLabel(S.cur)}?`:`Delete “${g.label}”?`))break;g.items.forEach(i=>clearChecksFor(m,i.id));b.groups=b.groups.filter(x=>x.id!==d.g);changed();break;}
     case 'gadd':{const id=uid();m.buckets.find(x=>x.id===d.b).groups.push({id,label:'New category',items:[]});changed();const i=document.querySelector(`[data-act="glabel"][data-g="${id}"]`);if(i){i.focus();i.select();}break;}
-    case 'iadd':{const id=uid();fG(m,d.b,d.g).items.push({id,label:'New item',amt:0,pc:1,owner:'p1'});S.collapsed.delete(d.g);changed();const i=document.querySelector(`[data-act="ilabel"][data-i="${id}"]`);if(i){i.focus();i.select();}break;}
+    case 'iadd':{const id=uid();fG(m,d.b,d.g).items.push({id,label:'New item',amt:0,pc:1,owner:OWNERS.includes(d.o)?d.o:'p1'});S.collapsed.delete(d.g);changed();const i=document.querySelector(`[data-act="ilabel"][data-i="${id}"]`);if(i){i.focus();i.select();}break;}
     case 'idel':{const g=fG(m,d.b,d.g);const it=g&&g.items.find(x=>x.id===d.i);if(!it)break;if(!confirm(`Delete “${it.label}” (${money(it.amt)}) from ${keyLabel(S.cur)}?`))break;g.items=g.items.filter(x=>x.id!==d.i);clearChecksFor(m,d.i);changed();toast('Removed '+it.label);break;}
-    case 'imv':{const g=fG(m,d.b,d.g);const ix=g.items.findIndex(x=>x.id===d.i),to=ix+(+d.d);if(to<0)break;[g.items[ix],g.items[to]]=[g.items[to],g.items[ix]];changed();break;}
+    case 'imv':{const g=fG(m,d.b,d.g);const it=g.items.find(x=>x.id===d.i);const same=g.items.filter(x=>x.owner===it.owner);const k=same.indexOf(it)+(+d.d);if(k<0||k>=same.length)break;
+      const ia=g.items.indexOf(it),ib=g.items.indexOf(same[k]);[g.items[ia],g.items[ib]]=[g.items[ib],g.items[ia]];changed();break;}
     case 'fixsplit':{const i=fI(m,d.b,d.g,d.i);i.pc1amt=Math.min(i.pc1amt,i.amt);i.pc2amt=r2(i.amt-i.pc1amt);changed();break;}
     case 'fixpcinc':m.income=r2(m.paycheck1+m.paycheck2);changed();break;
     case 'pcall':pcItems(m,+d.n).forEach(x=>{if(d.v==='1')m.pcChecked[x.key]=true;else delete m.pcChecked[x.key];});changed();break;
@@ -959,7 +1018,7 @@ document.addEventListener('change',e=>{
       i.amt=v;changed();break;}
     case 'isplit':{const i=fI(m,d.b,d.g,d.i);const v=Math.min(Math.max(0,r2(num(el.value))),i.amt); // editing one half sets the other so PC1+PC2 = monthly
       if(d.n==='1'){i.pc1amt=v;i.pc2amt=r2(i.amt-v);}else{i.pc2amt=v;i.pc1amt=r2(i.amt-v);}changed();break;}
-    case 'imove':{if(!el.value)return;const [nb,ng]=el.value.split('|');const src=fG(m,d.b,d.g),dst=fG(m,nb,ng);if(!src||!dst)return;const ix=src.items.findIndex(x=>x.id===d.i);const [it]=src.items.splice(ix,1);dst.items.push(it);changed();toast('Moved '+it.label+' to '+dst.label,'ok');break;}
+    case 'imove':{if(!el.value)return;const [nb,ng,no]=el.value.split('|');const it=moveItem(m,{b:d.b,g:d.g,i:d.i},{b:nb,g:ng,owner:no||'p1',beforeId:null});if(it){changed();toast('Moved '+it.label+' to '+fG(m,nb,ng).label+' › '+ownerName(m,it.owner),'ok');}break;}
     case 'pccheck':if(el.checked)m.pcChecked[d.k]=true;else delete m.pcChecked[d.k];changed();break;
   }
 });
@@ -1024,6 +1083,83 @@ let tT;function toast(msg,cls=''){const t=$('toast');t.textContent=msg;t.classNa
   catch(e){document.querySelector('.lbody').insertAdjacentHTML('afterbegin','<div class="err">Browser storage unavailable: '+esc(e.message)+'</div>');}
 })();
 // Test hook: pure functions only (no keys, no data access).
-window.__budgetTest={normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
+window.__budgetTest={moveItem,normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
+// ═══ DRAG & DROP (Pointer Events: mouse, pen and touch) ═══
+// Drag a bill by its ⠿ handle onto: another position in a partner column, another partner's column (changes owner),
+// another category's column, or a bucket in the sidebar / bottom bar (moves to that bucket's first category, same owner).
+const DND={st:null,suppressClick:false};
+function dndStart(e){
+  const h=e.target.closest('[data-drag]');if(!h||!S.data||(e.pointerType==='mouse'&&e.button!==0))return;
+  e.preventDefault();
+  const row=h.closest('[data-item]');
+  DND.st={id:h.dataset.i,b:h.dataset.b,g:h.dataset.g,row,x0:e.clientX,y0:e.clientY,active:false,pid:e.pointerId,target:null,ghost:null,ind:null,scrollRAF:0,lastX:e.clientX,lastY:e.clientY};
+  try{h.setPointerCapture(e.pointerId);}catch(_){}
+}
+function dndBegin(st,e){
+  st.active=true;
+  const r=st.row.getBoundingClientRect();
+  const gh=st.row.cloneNode(true);gh.classList.add('dnd-ghost');gh.removeAttribute('data-item');
+  gh.querySelectorAll('[data-act],[data-drop],[data-drag],[data-item]').forEach(x=>{delete x.dataset.act;delete x.dataset.drop;delete x.dataset.drag;delete x.dataset.item;});
+  gh.setAttribute('aria-hidden','true');
+  gh.style.width=r.width+'px';st.dx=e.clientX-r.left;st.dy=e.clientY-r.top;
+  document.body.appendChild(gh);st.ghost=gh;
+  st.ind=document.createElement('div');st.ind.className='drop-ind';
+  st.row.classList.add('dnd-src');document.body.classList.add('dnd-on');
+  dndGhost(st,e.clientX,e.clientY);
+}
+function dndGhost(st,x,y){st.ghost.style.transform=`translate(${x-st.dx}px,${y-st.dy}px)`;}
+function dndClear(){document.querySelectorAll('.drop-hot').forEach(x=>x.classList.remove('drop-hot'));}
+function dndHit(st,x,y){
+  dndClear();if(st.ind.parentNode)st.ind.remove();st.target=null;
+  const el=document.elementFromPoint(x,y);if(!el)return;
+  const m=M(),own=fI(m,st.b,st.g,st.id).owner;
+  const nav=el.closest('[data-drop-bucket]');
+  if(nav){const bid=nav.dataset.dropBucket,bk=m.buckets.find(b=>b.id===bid);
+    if(bk&&bk.groups.length){nav.classList.add('drop-hot');st.target={b:bid,g:bk.groups[0].id,owner:own,beforeId:null,label:bk.label+' › '+bk.groups[0].label};}
+    return;}
+  let col=el.closest('[data-drop]');
+  if(!col){const grp=el.closest('[data-drop-group]');if(!grp)return;
+    // over a category header (or a collapsed category): keep the owner, append
+    grp.classList.add('drop-hot');st.target={b:grp.dataset.b,g:grp.dataset.g,owner:own,beforeId:null};return;}
+  col.classList.add('drop-hot');
+  const list=col.querySelector('.olist');
+  const items=[...list.querySelectorAll('[data-item]')].filter(r=>r!==st.row);
+  let before=null;for(const r of items){const rr=r.getBoundingClientRect();if(y<rr.top+rr.height/2){before=r;break;}}
+  if(before)list.insertBefore(st.ind,before);else list.appendChild(st.ind);
+  st.target={b:col.dataset.b,g:col.dataset.g,owner:col.dataset.o,beforeId:before?before.dataset.i:null};
+}
+function dndAutoScroll(st){
+  cancelAnimationFrame(st.scrollRAF);
+  const tb=document.querySelector('.tb').getBoundingClientRect().bottom;
+  const sb=document.querySelector('.sb');const bot=getComputedStyle(sb).position==='fixed'?sb.getBoundingClientRect().top:window.innerHeight;
+  const y=st.lastY,zone=36;let v=0;
+  if(y<tb+zone)v=-Math.ceil((tb+zone-y)/4);else if(y>bot-zone&&y<bot)v=Math.ceil((y-(bot-zone))/4);
+  if(v){const before=window.scrollY;window.scrollBy(0,v);if(window.scrollY!==before){dndHit(st,st.lastX,st.lastY);st.scrollRAF=requestAnimationFrame(()=>dndAutoScroll(st));}}
+}
+function dndMove(e){
+  const st=DND.st;if(!st||e.pointerId!==st.pid)return;
+  if(!st.active){if(Math.hypot(e.clientX-st.x0,e.clientY-st.y0)<5)return;dndBegin(st,e);}
+  e.preventDefault();st.lastX=e.clientX;st.lastY=e.clientY;
+  dndGhost(st,e.clientX,e.clientY);dndHit(st,e.clientX,e.clientY);dndAutoScroll(st);
+}
+function dndEnd(e,cancel){
+  const st=DND.st;if(!st||(e&&e.pointerId!==st.pid))return;DND.st=null;
+  cancelAnimationFrame(st.scrollRAF);
+  if(!st.active)return;
+  if(e){DND.suppressClick=true;setTimeout(()=>DND.suppressClick=false,0);} // swallow only the click generated by this pointerup
+  st.ghost.remove();if(st.ind.parentNode)st.ind.remove();dndClear();st.row.classList.remove('dnd-src');document.body.classList.remove('dnd-on');
+  if(cancel||!st.target)return;
+  const m=M(),tg=st.target,oldOwner=fI(m,st.b,st.g,st.id).owner;
+  const it=moveItem(m,{b:st.b,g:st.g,i:st.id},tg);if(!it)return;
+  changed();
+  const moved=st.g!==tg.g||it.owner!==oldOwner;
+  toast('Moved '+it.label+(moved?' → '+(tg.label||fG(m,tg.b,tg.g).label)+(it.owner!==oldOwner?' · now '+ownerName(m,it.owner):''):''),'ok');
+}
+document.addEventListener('pointerdown',dndStart);
+document.addEventListener('pointermove',dndMove,{passive:false});
+document.addEventListener('pointerup',e=>dndEnd(e,false));
+document.addEventListener('pointercancel',e=>dndEnd(e,true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DND.st&&DND.st.active)dndEnd(null,true);});
+document.addEventListener('click',e=>{if(DND.suppressClick){DND.suppressClick=false;e.stopPropagation();e.preventDefault();}},true);
 </script>
 </body></html>

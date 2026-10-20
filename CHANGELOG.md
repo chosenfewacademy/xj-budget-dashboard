@@ -1,5 +1,26 @@
 # Changelog
 
+## v6.1.0 — 2026-10-19
+### Partner columns
+- Each category now shows **Partner 1 | Partner 2 | Shared** as side-by-side columns, each with its own subtotal and item count. Empty columns read "drop here or add".
+- **"+ Add bill" in a column sets the owner.** The per-row owner dropdown was removed; the column is the owner.
+- Responsive: three columns on desktop. At ≤1100 px, the two partners stay side by side with Shared full-width below. At ≤640 px, all three stack.
+### Drag and drop is back (Pointer Events, so touch works too)
+- Drag a bill by its ⠿ handle to:
+  - reorder it within a column;
+  - move it to the other partner or to Shared (changes the owner);
+  - move it to another category;
+  - move it to another bucket, by dropping on Needs / Savings / Wants in the sidebar or bottom bar.
+- While dragging, a floating ghost shows the bill, the drop target is outlined in gold, a gold line marks the insertion point, and the page auto-scrolls near the edges. Esc or pointer-cancel aborts. The click that follows a drop is swallowed so it doesn't trigger a button.
+- A new pure function, `moveItem()`, does every move: drag, the ↑/↓ buttons, and the ⇄ menu. It keeps item ids and checklist ticks, and refuses an invalid owner or target.
+- Keyboard fallback is kept but made visually secondary (dimmed until hover or focus):
+  - ↑/↓ now reorder within the bill's own column;
+  - the ⇄ menu now offers *bucket › category › owner*.
+### Housekeeping
+- Item rows were redesigned as compact cards: handle, name and amount on the first line; paycheck or split, yearly amount and %, and actions on the second.
+- Public docs no longer contain household names, amounts or PIN details.
+- New tests: `tests/dnd.js` covers columns, mouse drag, and touch drag on a phone viewport.
+
 ## v6.0.0 — 2026-10-19
 ### Security and login
 - New **multi-user local login**: each user has a username and a 4–8 digit passcode.
@@ -22,8 +43,8 @@
 ### Migration
 - **Import** accepts v5 plain JSON (with account picker), v6 plain backups and v6 encrypted files. The source file is never modified.
 - Import normalises each month and logs every repair:
-  - removes stale checklist ticks (9 in July 2026);
-  - fills missing owners (54 in June 2026);
+  - removes stale checklist ticks ;
+  - fills missing owners ;
   - deduplicates item ids;
   - fixes invalid `pc` values;
   - adds missing buckets.
@@ -32,7 +53,7 @@
 - Moving to a missing month copies the latest earlier month's structure (ids kept) and resets checklists. An existing month is never overwritten.
 - **Carry-over offer** for the previous month's unassigned amount, shown as a visible Income + Carry-over = Available line.
 - Months before your first budget are not auto-created; an empty state offers copy, blank or jump.
-- Removed v5's hardcoded "xavierBudget" template, which filled missing months and was used by Reset.
+- Removed v5's hardcoded per-user template, which filled missing months and was used by Reset.
 
 ### Budget and UI
 - **Unassigned/over-assigned pill** in the header on every screen, plus KPI cards for Income / Carry-over / Assigned / Unassigned / Savings rate.

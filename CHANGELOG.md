@@ -1,5 +1,21 @@
 # Changelog
 
+## v6.2.0 — 2026-10-20
+### Paycheck balancing (Paychecks screen)
+- **⇄ flip button** on every bill moves it to the other paycheck in one tap. **÷** splits a single bill 50/50; on a split bill, **⤓n** puts the whole bill on that paycheck.
+- **Drag and drop between the PC #1 and PC #2 cards**, using the existing Pointer Events engine, so mouse and touch both work. The target card is outlined in gold, a ghost follows the pointer, and the page auto-scrolls. Dropping either half of a split bill onto a paycheck moves the whole bill there.
+- **Split halves can be edited on the paycheck screen.** Changing one half sets the other, so `pc1amt + pc2amt = amt` always holds.
+- One shared function, `setItemPc()`, changes the classification for the ⇄/÷/⤓ buttons, drag and drop, Suggest balance and the bucket-page Paycheck dropdown. Every view reads the same `pc`/`pc1amt`/`pc2amt` fields, so a change shows up everywhere.
+- **Checklist ticks follow the bill:**
+  - moving a bill to the other paycheck clears only that bill's tick;
+  - splitting a bill keeps the tick on its original paycheck's half;
+  - moving a split bill onto one paycheck keeps that paycheck's half's tick.
+
+  Other bills' ticks are never touched.
+- **Balance bar:** live assigned total against each paycheck's amount (carry-over counts toward PC #1), what's left or how much it's over, the difference between the two leftovers, and **⚖ Balanced** when they're within $1 and neither paycheck is over. Each paycheck card has a fill meter, red when over.
+- **✨ Suggest balance:** a greedy search over single moves and pair swaps of non-split bills, minimising the leftover difference. Results appear as a **preview** with a checkbox per move; nothing changes until you click **Apply selected**. Any manual change discards a stale preview.
+- New tests: `tests/pc.js` (desktop mouse and phone touch) and paycheck unit tests in `tests/unit.js`.
+
 ## v6.1.0 — 2026-10-19
 ### Partner columns
 - Each category now shows **Partner 1 | Partner 2 | Shared** as side-by-side columns, each with its own subtotal and item count. Empty columns read "drop here or add".

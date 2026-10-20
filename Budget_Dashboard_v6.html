@@ -199,6 +199,23 @@ body.dnd-on,body.dnd-on *{cursor:grabbing!important;user-select:none}
 .drop-ind{height:3px;background:var(--gold);border-radius:2px;margin:2px 10px;box-shadow:0 0 8px var(--gold)}
 @media (max-width:1100px){.cols{grid-template-columns:1fr 1fr}.ocol-shared{grid-column:1/-1;border-top:1px solid var(--border)}.ocol:nth-child(2){border-right:none}}
 @media (max-width:640px){.cols{grid-template-columns:1fr}.ocol{border-right:none;border-top:1px solid var(--border)}.ocol:first-child{border-top:none}.kbd-ctrl{opacity:.6}.imeta{display:none}}
+/* paycheck balancing */
+.balbar{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;margin-bottom:14px}
+.balbar.ok{border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.06)}
+.bb-side strong{font-size:18px;font-family:var(--serif);font-variant-numeric:tabular-nums;margin-left:6px}
+.bb-side.r{text-align:right}.bb-mid{text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+.bb-ok{color:var(--green);font-weight:800;font-size:16px}.bb-diff{font-size:15px}
+.pcmeter{height:6px;background:var(--surface3)}.pcmeter span{display:block;height:100%;background:var(--green)}.pcmeter span.over{background:var(--red)}
+.pcrow .drag-h{padding:4px 3px;font-size:16px}
+.pcrow .pcb{padding:2px 7px;font-size:14px;border-color:var(--border2);color:var(--dim)}
+.pcrow .pcb.flip{color:var(--gold)}
+.pcrow .pcsplit{width:86px;padding:3px 6px;font-size:12.5px}
+.pcrow.is-split{background:rgba(196,181,253,.05)}
+.pcc.drop-hot{box-shadow:inset 0 0 0 2px var(--gold)}
+.suggest{margin-bottom:14px;border-color:rgba(240,180,41,.45)}
+.sug-list{list-style:none;margin:8px 0}.sug-list li{padding:4px 0;border-bottom:1px dashed var(--border)}
+.pc-tag{background:rgba(240,180,41,.15);color:var(--gold)}
+@media (max-width:640px){.balbar{grid-template-columns:1fr 1fr}.bb-mid{grid-column:1/-1;order:3}.pcrow{flex-wrap:wrap}.pcrow .n{flex-basis:calc(100% - 60px)}.pcrow .tag{margin-left:30px}}
 @media (max-width:860px){
   #app{flex-direction:column}
   .sb{position:fixed;bottom:0;top:auto;left:0;right:0;width:100%;height:auto;z-index:50;border-right:none;border-top:1px solid var(--border);flex-direction:row}
@@ -505,6 +522,51 @@ function moveItem(m,from,to){
   dg.items.splice(at,0,it);
   return it;
 }
+// ═══ PAYCHECK CLASSIFICATION (one source of truth: item.pc / pc1amt / pc2amt — the bucket pages read the same fields) ═══
+function findItem(m,id){for(const b of m.buckets)for(const g of b.groups)for(const i of g.items)if(i.id===id)return {b,g,i};return null;}
+// Change an item's paycheck. target: 1 | 2 | 'split'. Checklist rule (only this item's ticks are touched):
+//  single→other single: tick cleared (it hasn't been budgeted from the new paycheck yet)
+//  single n→split: tick kept on the half for paycheck n ("id@n")
+//  split→single n: the PC n half's tick becomes the item tick; the other half's tick is dropped
+function setItemPc(m,id,target,split1){
+  const f=findItem(m,id);if(!f)return null;const i=f.i,c=m.pcChecked||(m.pcChecked={});
+  if(target!==1&&target!==2&&target!=='split')return null;
+  const from=i.pc;
+  if(target==='split'){
+    if(from==='split')return i;
+    const was=!!c[i.id];delete c[i.id];
+    i.pc='split';i.pc1amt=r2(split1===undefined?i.amt/2:Math.min(Math.max(0,split1),i.amt));i.pc2amt=r2(i.amt-i.pc1amt);
+    if(was&&(from===1||from===2))c[i.id+'@'+from]=true;
+    return i;
+  }
+  if(from===target)return i;
+  if(from==='split'){const keep=!!c[i.id+'@'+target];delete c[i.id+'@1'];delete c[i.id+'@2'];delete i.pc1amt;delete i.pc2amt;i.pc=target;if(keep)c[i.id]=true;else delete c[i.id];return i;}
+  delete c[i.id];i.pc=target;return i;
+}
+function pcLoads(m){
+  const t=monthTotals(m);
+  const avail1=r2(m.paycheck1+t.carry),avail2=r2(m.paycheck2);
+  return {l1:t.pc1,l2:t.pc2,rem1:r2(avail1-t.pc1),rem2:r2(avail2-t.pc2),diff:r2((avail1-t.pc1)-(avail2-t.pc2))};
+}
+// Suggest flips of single-paycheck items that minimise |remaining PC1 − remaining PC2|. Never applies anything.
+// Greedy best-improvement over single flips and pair swaps; split items are left alone.
+function suggestBalance(m,maxMoves=8){
+  const L=pcLoads(m);let diff=L.diff;const items=allItems(m).map(x=>x.i).filter(i=>i.pc!=='split'&&i.amt>0);
+  const state=new Map(items.map(i=>[i.id,i.pc]));const moves=[];
+  // flipping an item of amount a from PC1→PC2 changes diff by +2a (PC1 frees a, PC2 spends a); PC2→PC1 by −2a
+  const delta=(id,a)=>state.get(id)===1?2*a:-2*a;
+  for(let step=0;step<maxMoves;step++){
+    let best=null,bestAbs=Math.abs(diff)-0.005;
+    for(const i of items){const nd=r2(diff+delta(i.id,i.amt));if(Math.abs(nd)<bestAbs){bestAbs=Math.abs(nd);best={ids:[i.id],nd};}}
+    for(let x=0;x<items.length;x++)for(let y=x+1;y<items.length;y++){const a=items[x],b=items[y];if(state.get(a.id)===state.get(b.id))continue;
+      const nd=r2(diff+delta(a.id,a.amt)+delta(b.id,b.amt));if(Math.abs(nd)<bestAbs-0.005){bestAbs=Math.abs(nd);best={ids:[a.id,b.id],nd};}}
+    if(!best)break;
+    best.ids.forEach(id=>{const it=items.find(i=>i.id===id);const fr=state.get(id),to=fr===1?2:1;state.set(id,to);
+      const prev=moves.findIndex(mv=>mv.id===id);if(prev>=0)moves.splice(prev,1);else moves.push({id,label:it.label,amt:it.amt,from:fr,to});});
+    diff=best.nd;if(Math.abs(diff)<0.01)break;
+  }
+  return {before:L.diff,after:diff,moves};
+}
 function prevExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko<o&&(!best||ko>keyOrd(best)))best=k;}return best;}
 function nextExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko>o&&(!best||ko<keyOrd(best)))best=k;}return best;}
 // ROLLOVER: copy a month's structure into a missing month; reset checklists; NEVER overwrite.
@@ -521,7 +583,7 @@ function rolloverMonth(months,key,fromKey){
   return m;
 }
 // ═══ SESSION STATE ═══
-const S={rec:null,key:null,data:null,cur:null,screen:'overview',collapsed:new Set(),saveChain:Promise.resolve(),saveTimer:null,lockTimer:null,dirtyLocal:false};
+const S={suggest:null,rec:null,key:null,data:null,cur:null,screen:'overview',collapsed:new Set(),saveChain:Promise.resolve(),saveTimer:null,lockTimer:null,dirtyLocal:false};
 const M=()=>S.data.months[S.cur];
 
 // ═══ PERSISTENCE: encrypted wrapper → IndexedDB cache (always) + data file (File System Access API, when linked) ═══
@@ -723,7 +785,7 @@ async function doImport(ev){
 
 // ═══ ENTER / LOCK ═══
 function enterApp(rec,key,data,src){
-  S.rec=rec;S.key=key;S.data=data;S.collapsed=new Set();
+  S.rec=rec;S.key=key;S.data=data;S.collapsed=new Set();S.suggest=null;
   if(!data.months) data.months={};
   Object.values(data.months).forEach(normalizeMonth);
   const now=new Date();S.cur=mkey(now.getFullYear(),now.getMonth());
@@ -899,22 +961,47 @@ function pcItems(m,n){
 }
 // checklist keys: plain item id (v5-compatible) for single-paycheck items; "<id>@1"/"<id>@2" for each half of a split item
 const isChecked=(m,x)=>!!m.pcChecked[x.key];
+const BAL_TOL=1; // dollars: paychecks count as balanced when their leftovers differ by less than this
 function renderPaycheck(m,t){
-  let h='';
+  let h='';const L=pcLoads(m),bal=Math.abs(L.diff)<BAL_TOL&&L.rem1>=-0.004&&L.rem2>=-0.004;
   if(Math.abs(r2(m.paycheck1+m.paycheck2)-m.income)>0.004) h+=`<div class="banner red"><div class="grow">PC1 + PC2 (${money(m.paycheck1+m.paycheck2)}) doesn't equal monthly income (${money(m.income)}).</div><button class="btn sm" data-act="fixpcinc">Set income to ${money(m.paycheck1+m.paycheck2)}</button></div>`;
+  const remTxt=r=>r<-0.004?`<span class="neg">${money(-r)} over</span>`:`<span class="${r>0.004?'warn':'pos'}">${money(r)} left</span>`;
+  h+=`<div class="balbar ${bal?'ok':''}" role="status" aria-live="polite" id="balbar">
+    <div class="bb-side"><span class="kl">PC #1</span><strong>${money(L.l1)}</strong><span class="muted"> of ${money(m.paycheck1+t.carry)}</span><div>${remTxt(L.rem1)}</div></div>
+    <div class="bb-mid">${bal?'<div class="bb-ok">⚖ Balanced</div>':`<div class="bb-diff">Difference <strong>${money(Math.abs(L.diff))}</strong></div><div class="muted" style="font-size:12px">PC #${L.diff>0?1:2} has ${money(Math.abs(L.diff))} more left over</div>`}
+      <button class="btn sm" data-act="suggest" ${bal?'disabled':''}>✨ Suggest balance</button></div>
+    <div class="bb-side r"><span class="kl">PC #2</span><strong>${money(L.l2)}</strong><span class="muted"> of ${money(m.paycheck2)}</span><div>${remTxt(L.rem2)}</div></div></div>`;
+  if(S.suggest&&S.suggest.key===S.cur){
+    const sg=S.suggest;
+    if(!sg.moves.length) h+=`<div class="banner blue" id="suggestBox"><div class="grow">No flip of a single-paycheck bill makes the paychecks more even (difference stays ${money(Math.abs(sg.before))}). Try splitting a large bill (÷).</div><button class="btn sm" data-act="sugClose">OK</button></div>`;
+    else h+=`<div class="card suggest" id="suggestBox" role="region" aria-label="Suggested flips"><div class="row" style="justify-content:space-between"><strong>Suggested flips — preview only</strong><span class="muted">difference ${money(Math.abs(sg.before))} → <strong class="pos">${money(Math.abs(sg.after))}</strong></span></div>
+      <ul class="sug-list">${sg.moves.map(mv=>`<li><label class="row"><input type="checkbox" checked data-sug="${esc(mv.id)}"> ${esc(mv.label)} <span class="muted">${money(mv.amt)}</span> <span class="tag pc-tag">PC #${mv.from} → PC #${mv.to}</span></label></li>`).join('')}</ul>
+      <div class="row" style="justify-content:flex-end"><button class="btn sm" data-act="sugClose">Dismiss</button><button class="btn primary sm" data-act="sugApply">Apply selected</button></div></div>`;
+  }
   h+='<div class="pcg">';
   [1,2].forEach(n=>{
-    const inc=n===1?m.paycheck1:m.paycheck2,items=pcItems(m,n);
+    const inc=n===1?m.paycheck1:m.paycheck2,items=pcItems(m,n),o=n===1?2:1;
     const extra=n===1?t.carry:0,tot=r2(items.reduce((s,x)=>s+x.amt,0)),rem=r2(inc+extra-tot);
     const done=items.filter(x=>isChecked(m,x)).length;
-    h+=`<section class="pcc" aria-label="Paycheck ${n}"><div class="pch"><strong>Paycheck #${n}</strong><input type="number" step="0.01" min="0" value="${inc}" data-act="pcinc" data-n="${n}" aria-label="Paycheck ${n} amount"></div>
+    const fill=inc+extra>0?Math.min(tot/(inc+extra)*100,100):tot>0?100:0;
+    h+=`<section class="pcc" aria-label="Paycheck ${n}" data-pcdrop="${n}"><div class="pch"><strong>Paycheck #${n}</strong><input type="number" step="0.01" min="0" value="${inc}" data-act="pcinc" data-n="${n}" aria-label="Paycheck ${n} amount"></div>
+      <div class="pcmeter" aria-hidden="true"><span class="${rem<-0.004?'over':''}" style="width:${fill}%"></span></div>
       <div class="pcbar"><span class="prog"><strong>${done}</strong> / ${items.length} budgeted${items.length&&done===items.length?' ✓':''}</span>
       <button class="btn sm" data-act="pcall" data-n="${n}" data-v="1">✓ Check all</button><button class="btn sm" data-act="pcall" data-n="${n}" data-v="0">○ Uncheck all</button></div><div class="pcitems">`;
-    if(!items.length) h+=`<div class="empty">No items on this paycheck yet. Set an item's Paycheck to PC #${n} on a bucket page.</div>`;
-    items.forEach(x=>{const c=isChecked(m,x);h+=`<label class="pcrow${c?' done':''}"><input type="checkbox" ${c?'checked':''} data-act="pccheck" data-k="${esc(x.key)}"><span class="n">${esc(x.i.label)}${x.split?' <span class="muted">(split)</span>':''}</span><span class="tag" style="background:${esc(x.b.color)}22;color:${esc(x.b.color)}">${esc(x.b.label.split('/')[0].trim())}</span><span class="a">${money(x.amt)}</span></label>`;});
+    if(!items.length) h+=`<div class="empty">No bills on this paycheck. Drag bills here or tap ⇄ on a bill in the other paycheck.</div>`;
+    items.forEach(x=>{const c=isChecked(m,x),I=`data-i="${esc(x.i.id)}" data-b="${esc(x.b.id)}" data-g="${esc(findItem(m,x.i.id).g.id)}"`;
+      h+=`<div class="pcrow${c?' done':''}${x.split?' is-split':''}" data-pcitem="1" ${I} data-n="${n}">
+        <span class="drag-h" data-pcdrag="1" ${I} data-n="${n}" title="Drag to the other paycheck" aria-hidden="true">⠿</span>
+        <input type="checkbox" ${c?'checked':''} data-act="pccheck" data-k="${esc(x.key)}" aria-label="Budgeted: ${esc(x.i.label)}">
+        <span class="n">${esc(x.i.label)}${x.split?` <span class="muted">(split · ${money(x.i.amt)} total)</span>`:''}</span>
+        <span class="tag" style="background:${esc(x.b.color)}22;color:${esc(x.b.color)}">${esc(x.b.label.split('/')[0].trim())}</span>
+        ${x.split?`<input class="pcsplit" type="number" step="0.01" min="0" value="${x.amt}" data-act="isplit" data-n="${n}" ${I} aria-label="${esc(x.i.label)} share on paycheck ${n}">`:`<span class="a">${money(x.amt)}</span>`}
+        ${x.split?`<button class="icon-btn pcb" data-act="pcset" data-to="${n}" ${I} title="Put the whole bill on PC #${n}" aria-label="Put all of ${esc(x.i.label)} on paycheck ${n}">⤓${n}</button><button class="icon-btn pcb" data-act="pcset" data-to="${o}" ${I} title="Put the whole bill on PC #${o}" aria-label="Put all of ${esc(x.i.label)} on paycheck ${o}">⇄</button>`
+          :`<button class="icon-btn pcb" data-act="pcset" data-to="split" ${I} title="Split across both paychecks" aria-label="Split ${esc(x.i.label)} across both paychecks">÷</button><button class="icon-btn pcb flip" data-act="pcset" data-to="${o}" ${I} title="Move to PC #${o}" aria-label="Move ${esc(x.i.label)} to paycheck ${o}">⇄</button>`}
+      </div>`;});
     h+=`</div><div class="pcf"><div><span>Paycheck</span><span>${money(inc)}</span></div>${extra?`<div><span>+ Carry-over</span><span>${money(extra)}</span></div>`:''}<div><span>Assigned</span><span>(${money(tot)})</span></div><div class="rem"><span>${rem<-0.004?'Over':'Unassigned'}</span><span class="${unCls(rem)}">${money(rem)}</span></div></div></section>`;
   });
-  return h+'</div>';
+  return h+'</div><p class="muted" style="font-size:12px;margin-top:10px">⇄ moves a bill to the other paycheck · ÷ splits it across both (edit each half here or on its bucket page) · drag ⠿ between paychecks · changes apply to the bill everywhere in this month.</p>';
 }
 function renderHealth(m,t){
   const all=healthIssues(m),iss=all.filter(x=>x.type!=='samename'),same=all.filter(x=>x.type==='samename');let h='';
@@ -978,6 +1065,12 @@ document.addEventListener('click',async e=>{
       const ia=g.items.indexOf(it),ib=g.items.indexOf(same[k]);[g.items[ia],g.items[ib]]=[g.items[ib],g.items[ia]];changed();break;}
     case 'fixsplit':{const i=fI(m,d.b,d.g,d.i);i.pc1amt=Math.min(i.pc1amt,i.amt);i.pc2amt=r2(i.amt-i.pc1amt);changed();break;}
     case 'fixpcinc':m.income=r2(m.paycheck1+m.paycheck2);changed();break;
+    case 'pcset':{const to=d.to==='split'?'split':+d.to;const it=setItemPc(m,d.i,to);if(it){S.suggest=null;changed();toast(it.label+(to==='split'?' split '+money(it.pc1amt)+' / '+money(it.pc2amt):' → PC #'+to),'ok');}break;}
+    case 'suggest':S.suggest=Object.assign({key:S.cur},suggestBalance(m));render();{const b=$('suggestBox');if(b)b.scrollIntoView({block:'nearest'});}break;
+    case 'sugClose':S.suggest=null;render();break;
+    case 'sugApply':{const ids=[...document.querySelectorAll('[data-sug]')].filter(x=>x.checked).map(x=>x.dataset.sug);
+      const sg=S.suggest;let n=0;if(sg)sg.moves.filter(mv=>ids.includes(mv.id)).forEach(mv=>{const f=findItem(m,mv.id);if(f&&f.i.pc===mv.from){setItemPc(m,mv.id,mv.to);n++;}});
+      S.suggest=null;changed();toast('Applied '+n+' flip(s)','ok');break;}
     case 'pcall':pcItems(m,+d.n).forEach(x=>{if(d.v==='1')m.pcChecked[x.key]=true;else delete m.pcChecked[x.key];});changed();break;
     case 'lock':lock();break;
     case 'menu':$('menuDlg').showModal();break;
@@ -1011,8 +1104,7 @@ document.addEventListener('change',e=>{
     case 'glabel':{const g=fG(m,d.b,d.g);g.label=el.value.trim()||g.label;changed();break;}
     case 'ilabel':{const i=fI(m,d.b,d.g,d.i);i.label=el.value.trim()||i.label;changed();break;}
     case 'iowner':fI(m,d.b,d.g,d.i).owner=el.value;changed();break;
-    case 'ipc':{const i=fI(m,d.b,d.g,d.i);clearChecksFor(m,i.id);
-      if(el.value==='split'){i.pc='split';i.pc1amt=r2(i.amt/2);i.pc2amt=r2(i.amt-i.pc1amt);}else{i.pc=+el.value;delete i.pc1amt;delete i.pc2amt;}changed();break;}
+    case 'ipc':setItemPc(m,d.i,el.value==='split'?'split':+el.value);S.suggest=null;changed();break;
     case 'iamt':{const i=fI(m,d.b,d.g,d.i);const v=r2(num(el.value));if(v<0){el.value=i.amt;toast('Amount cannot be negative','bad');return;}
       if(i.pc==='split'){const ratio=i.amt>0?i.pc1amt/i.amt:.5;i.pc1amt=r2(v*ratio);i.pc2amt=r2(v-i.pc1amt);} // keep split balanced
       i.amt=v;changed();break;}
@@ -1083,23 +1175,24 @@ let tT;function toast(msg,cls=''){const t=$('toast');t.textContent=msg;t.classNa
   catch(e){document.querySelector('.lbody').insertAdjacentHTML('afterbegin','<div class="err">Browser storage unavailable: '+esc(e.message)+'</div>');}
 })();
 // Test hook: pure functions only (no keys, no data access).
-window.__budgetTest={moveItem,normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
+window.__budgetTest={setItemPc,suggestBalance,pcLoads,moveItem,normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
 // ═══ DRAG & DROP (Pointer Events: mouse, pen and touch) ═══
 // Drag a bill by its ⠿ handle onto: another position in a partner column, another partner's column (changes owner),
 // another category's column, or a bucket in the sidebar / bottom bar (moves to that bucket's first category, same owner).
 const DND={st:null,suppressClick:false};
 function dndStart(e){
-  const h=e.target.closest('[data-drag]');if(!h||!S.data||(e.pointerType==='mouse'&&e.button!==0))return;
+  const h=e.target.closest('[data-drag],[data-pcdrag]');if(!h||!S.data||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();
-  const row=h.closest('[data-item]');
-  DND.st={id:h.dataset.i,b:h.dataset.b,g:h.dataset.g,row,x0:e.clientX,y0:e.clientY,active:false,pid:e.pointerId,target:null,ghost:null,ind:null,scrollRAF:0,lastX:e.clientX,lastY:e.clientY};
+  const pcMode=!!h.dataset.pcdrag;
+  const row=h.closest(pcMode?'[data-pcitem]':'[data-item]');
+  DND.st={pcMode,fromN:+h.dataset.n,id:h.dataset.i,b:h.dataset.b,g:h.dataset.g,row,x0:e.clientX,y0:e.clientY,active:false,pid:e.pointerId,target:null,ghost:null,ind:null,scrollRAF:0,lastX:e.clientX,lastY:e.clientY};
   try{h.setPointerCapture(e.pointerId);}catch(_){}
 }
 function dndBegin(st,e){
   st.active=true;
   const r=st.row.getBoundingClientRect();
-  const gh=st.row.cloneNode(true);gh.classList.add('dnd-ghost');gh.removeAttribute('data-item');
-  gh.querySelectorAll('[data-act],[data-drop],[data-drag],[data-item]').forEach(x=>{delete x.dataset.act;delete x.dataset.drop;delete x.dataset.drag;delete x.dataset.item;});
+  const gh=st.row.cloneNode(true);gh.classList.add('dnd-ghost');gh.removeAttribute('data-item');gh.removeAttribute('data-pcitem');
+  gh.querySelectorAll('[data-act],[data-drop],[data-drag],[data-pcdrag],[data-item]').forEach(x=>{delete x.dataset.pcdrag;delete x.dataset.act;delete x.dataset.drop;delete x.dataset.drag;delete x.dataset.item;});
   gh.setAttribute('aria-hidden','true');
   gh.style.width=r.width+'px';st.dx=e.clientX-r.left;st.dy=e.clientY-r.top;
   document.body.appendChild(gh);st.ghost=gh;
@@ -1112,6 +1205,9 @@ function dndClear(){document.querySelectorAll('.drop-hot').forEach(x=>x.classLis
 function dndHit(st,x,y){
   dndClear();if(st.ind.parentNode)st.ind.remove();st.target=null;
   const el=document.elementFromPoint(x,y);if(!el)return;
+  if(st.pcMode){const col=el.closest('[data-pcdrop]');if(!col)return;const n=+col.dataset.pcdrop;const it=fI(M(),st.b,st.g,st.id);
+    if(it&&(it.pc==='split'||it.pc!==n)){col.classList.add('drop-hot');col.querySelector('.pcitems').appendChild(st.ind);st.target={n};}
+    return;}
   const m=M(),own=fI(m,st.b,st.g,st.id).owner;
   const nav=el.closest('[data-drop-bucket]');
   if(nav){const bid=nav.dataset.dropBucket,bk=m.buckets.find(b=>b.id===bid);
@@ -1149,6 +1245,7 @@ function dndEnd(e,cancel){
   if(e){DND.suppressClick=true;setTimeout(()=>DND.suppressClick=false,0);} // swallow only the click generated by this pointerup
   st.ghost.remove();if(st.ind.parentNode)st.ind.remove();dndClear();st.row.classList.remove('dnd-src');document.body.classList.remove('dnd-on');
   if(cancel||!st.target)return;
+  if(st.pcMode){const it=setItemPc(M(),st.id,st.target.n);if(it){S.suggest=null;changed();toast(it.label+' → PC #'+st.target.n,'ok');}return;}
   const m=M(),tg=st.target,oldOwner=fI(m,st.b,st.g,st.id).owner;
   const it=moveItem(m,{b:st.b,g:st.g,i:st.id},tg);if(!it)return;
   changed();

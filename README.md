@@ -20,6 +20,17 @@ A single-file household budget app for two partners. Plain HTML, CSS and JS: **n
 - **Split validation.** Editing one half of a split sets the other half, so PC1 + PC2 always equals the monthly amount. Changing the monthly amount rescales the split. Mismatches from older data are flagged and have a one-click **Fix**.
 - **Unassigned dollars are always visible.** A pill in the header reads "$120.00 unassigned", "✓ Every dollar assigned" or "$X over-assigned". KPI cards and each paycheck card also show what is left.
 - **Paycheck split view with checklists.** Progress and Check all / Uncheck all are per paycheck. Each half of a split item has its own tick.
+- **Paycheck balancing** (Paychecks screen). Each bill's paycheck setting (`pc` = 1, 2 or `"split"`) is the same data the bucket pages show, so every change here appears there too.
+  - **⇄** moves a bill to the other paycheck in one tap. **÷** splits it 50/50; you can then edit either half and the other half adjusts, so PC1 + PC2 always equals the bill amount. On a split bill, **⤓n** puts the whole bill on that paycheck.
+  - **Drag ⠿** a bill to the other paycheck's card (mouse or touch, with auto-scroll on phones). Dropping either half of a split bill on a paycheck moves the whole bill to that paycheck.
+  - A **balance bar** shows each paycheck's assigned total against its amount, what's left over (or how much it's over), and the **difference between the two leftovers**. It turns into **⚖ Balanced** when they're within $1 and neither paycheck is over. Each card also has a fill meter.
+  - **✨ Suggest balance** looks for bill moves (single moves and swaps of non-split bills) that bring the leftovers closest together. It shows them as a **preview** with a checkbox per move. Nothing changes until you click **Apply selected**.
+  - Checklist ticks when a bill changes paycheck:
+    - moving a bill to the other paycheck clears its tick (it hasn't been budgeted from that paycheck yet);
+    - splitting a bill keeps the tick on the half for its original paycheck;
+    - moving a split bill onto one paycheck keeps that paycheck's half's tick.
+
+    Other bills' ticks are never touched.
 - **Allocation framework** with presets (75·15·10, 50·30·20 …), live dollar targets and bucket-vs-target bars.
 - **Data health page.** Flags true duplicates, same-name per-partner pairs, split mismatches, paychecks ≠ income and allocation ≠ 100%. It also lists every repair made automatically at import.
 - **Month rollover with optional carry-over** (see below).
@@ -121,6 +132,7 @@ The exported backup also contains `accounts` (without PIN hashes) and `budgets: 
 - `unit.js` covers rollover, never-overwrite, carry-over maths and split detection. It expects the first script section extracted to a `.js` file; see the comment in the file.
 - `test.js fsa|nofsa` is the end-to-end run, with the file picker mocked by the Origin Private File System, or with no File System Access API.
 - `open.js` opens an encrypted file in a fresh browser profile.
+- `pc.js` covers paycheck balancing: moving bills with the ⇄ button, mouse drag and touch drag; the bucket pages updating; live totals and remaining; split, editing a half and dropping a split; tick handling; Suggest balance as preview then apply; persistence.
 - `dnd.js` covers the partner columns and drag and drop: desktop mouse (reorder, partner → partner, category → category, drop on a sidebar bucket, Esc cancel, add-in-column, keyboard fallback, persistence after lock/unlock) and touch on a 390 px phone via CDP touch events.
 
 The tests need `npm i playwright-core` in a scratch folder. The app itself needs nothing installed.

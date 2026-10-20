@@ -1,0 +1,54 @@
+# Changelog
+
+## v6.0.0 — 2026-10-19
+### Security and login
+- New **multi-user local login**: each user has a username and a 4–8 digit passcode.
+- The passcode goes through **PBKDF2-SHA-256 (600k iterations, 16-byte random salt)**. Only a salted verifier hash is stored; the passcode is never stored.
+- Each user's data file (`<username>-budget-data.json`) is **encrypted with AES-256-GCM**, using a key derived from the passcode. A fresh IV is used for every save, and the AAD binds the file to its user.
+- A "no recovery" warning must be acknowledged before a user is created. **Export backup (unencrypted JSON)** is available while signed in.
+- **Lock** button, Ctrl+L, and **auto-lock** after inactivity (Off/5/15/30/60 min). Locking clears the key and the decrypted data from memory.
+- Brute-force throttling: after 5 failed sign-ins, sign-in is blocked for 30 s, and the wait doubles with each further failure.
+- **Change passcode** re-encrypts the data with a new salt.
+- Removed the hardcoded default PIN, the djb2 PIN hash, and the `sessionStorage` sign-in bypass.
+- All rendering uses escaped HTML and event delegation (no inline handlers built from data). A strict CSP blocks all network access.
+- Removed Google Fonts; the app is now fully offline.
+
+### Storage
+- An encrypted copy is always auto-saved to IndexedDB. When a file is linked, it is also written through the File System Access API, with 3 retries for cloud-sync locks.
+- Without the File System Access API (Firefox/Safari), the app works from browser storage, and **Download encrypted data file** / **Import / open file** move data in and out.
+- On sign-in, the newer of file and browser copy is used.
+- "Re-connect file" button appears when file permission lapses. "Save data file to a new location…" is in the Menu.
+
+### Migration
+- **Import** accepts v5 plain JSON (with account picker), v6 plain backups and v6 encrypted files. The source file is never modified.
+- Import normalises each month and logs every repair:
+  - removes stale checklist ticks (9 in July 2026);
+  - fills missing owners (54 in June 2026);
+  - deduplicates item ids;
+  - fixes invalid `pc` values;
+  - adds missing buckets.
+
+### Month rollover
+- Moving to a missing month copies the latest earlier month's structure (ids kept) and resets checklists. An existing month is never overwritten.
+- **Carry-over offer** for the previous month's unassigned amount, shown as a visible Income + Carry-over = Available line.
+- Months before your first budget are not auto-created; an empty state offers copy, blank or jump.
+- Removed v5's hardcoded "xavierBudget" template, which filled missing months and was used by Reset.
+
+### Budget and UI
+- **Unassigned/over-assigned pill** in the header on every screen, plus KPI cards for Income / Carry-over / Assigned / Unassigned / Savings rate.
+- **Split items:** editing one half sets the other; changing the monthly amount rescales the split; mismatches show inline with a **Fix** button.
+- Split items have **separate checklist ticks per paycheck**.
+- Income edits split evenly to the cent (PC1+PC2 always equals income). Income can be 0. Paycheck edits update income.
+- **Data health** page with a nav badge:
+  - true duplicates (same name and owner);
+  - same-name per-partner pairs, shown as info only, with Remove buttons;
+  - split mismatches, paychecks ≠ income, allocation ≠ 100%;
+  - a totals check and the import log.
+- Real, labelled inputs replace click-to-edit spans.
+- Keyboard-accessible reordering (↑/↓) and "move to category" replace mouse-only drag-and-drop. Deleting an item now asks for confirmation.
+- Collapsible categories with per-owner subtotals and empty states.
+- **Responsive layout:** a bottom tab bar under 860 px and stacked item rows. Tested at 390 px with no horizontal overflow.
+- **Accessibility:** WCAG-AA muted colour, focus rings, `aria-live` save status and toasts, `aria-current` nav, labelled controls, and reduced-motion support.
+- Screen subtitles show the real allocation instead of the hardcoded "75%".
+- **CSV export** adds Owner, PC1 and PC2 columns plus totals rows, and guards against formula injection.
+- **YNAB guide** shows unassigned, carry-over and paycheck sums. If pop-ups are blocked, it downloads as an HTML file.

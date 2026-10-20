@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Budget Dashboard v6</title>
+<style>
+:root{
+  --bg:#07090f;--surface:#0d1120;--surface2:#111827;--surface3:#162035;
+  --border:#1e2d45;--border2:#2a3f60;
+  --text:#e8edf5;--dim:#a9b6cf;--muted:#8a9bbd;
+  --gold:#f0b429;--blue:#4f9cf9;--red:#f87171;--green:#4ade80;--amber:#fbbf24;
+  --needs:#10d98c;--savings:#4f9cf9;--wants:#f472b6;
+  --r:12px;--rs:8px;--sw:230px;
+  --font:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --serif:Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.btn{background:var(--surface3);border:1px solid var(--border2);border-radius:var(--rs);padding:8px 14px;font-weight:600;font-size:13px}
+.btn:hover{border-color:var(--gold)}
+.btn.primary{background:var(--gold);color:#111;border-color:var(--gold)}
+.btn.danger{border-color:#7f1d1d;color:var(--red)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.icon-btn{background:none;border:1px solid transparent;border-radius:6px;padding:3px 7px;color:var(--muted)}
+.icon-btn:hover{color:var(--text);border-color:var(--border2)}
+.icon-btn:disabled{opacity:.3}
+.icon-btn.del:hover{color:var(--red)}
+input[type=text],input[type=password],input[type=number],select{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:7px 9px;min-width:0}
+input[type=number]{text-align:right}
+label{font-size:12px;color:var(--dim)}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)} .pos{color:var(--green)} .neg{color:var(--red)} .warn{color:var(--amber)}
+.err{color:var(--red);font-size:13px;min-height:18px}
+.note{background:rgba(240,180,41,.08);border:1px solid rgba(240,180,41,.35);border-radius:var(--rs);padding:10px 12px;font-size:12.5px;color:var(--dim);margin:10px 0}
+.note strong{color:var(--gold)}
+.info{background:rgba(79,156,249,.08);border:1px solid rgba(79,156,249,.35);border-radius:var(--rs);padding:10px 12px;font-size:12.5px;margin:10px 0}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+  background-image:radial-gradient(ellipse 70% 50% at 15% 10%,rgba(240,180,41,.07),transparent 60%),radial-gradient(ellipse 60% 40% at 85% 90%,rgba(79,156,249,.06),transparent 60%)}
+.lbox{width:480px;max-width:100%;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.lhead{padding:26px 28px 16px;text-align:center;border-bottom:1px solid var(--border)}
+.lhead h1{font-family:var(--serif);font-size:24px}
+.lhead p{color:var(--muted);font-size:12.5px;margin-top:4px}
+.ltabs{display:flex;border-bottom:1px solid var(--border)}
+.ltabs button{flex:1;background:none;border:none;padding:12px 6px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+.ltabs button[aria-selected=true]{color:var(--gold);border-bottom-color:var(--gold)}
+.lbody{padding:22px 28px 26px}
+.ulist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.uchip{display:flex;align-items:center;gap:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:left;width:100%}
+.uchip:hover,.uchip[aria-pressed=true]{border-color:var(--gold)}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#d97706);color:#111;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.uchip .nm{font-weight:700}.uchip .sub{font-size:11.5px;color:var(--muted)}
+.pin{letter-spacing:6px;font-size:20px;text-align:center;width:100%}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#app{display:flex;min-height:100vh}
+.sb{width:var(--sw);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.sb-top{padding:18px 16px;border-bottom:1px solid var(--border)}
+.sb-brand{font-family:var(--serif);font-size:18px;font-weight:700}
+.sb-user{display:flex;align-items:center;gap:9px;margin-top:12px;font-size:13px}
+.sb-user .avatar{width:30px;height:30px;font-size:12px}
+nav.ni-list{display:flex;flex-direction:column;padding:10px 8px;gap:2px;flex:1}
+.ni{display:flex;align-items:center;gap:9px;background:none;border:none;border-radius:8px;padding:9px 10px;color:var(--dim);text-align:left;font-weight:600}
+.ni:hover{background:var(--surface2)}
+.ni[aria-current=page]{background:var(--surface3);color:var(--text)}
+.ni .dot{width:8px;height:8px;border-radius:50%}
+.ni .ntot{margin-left:auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ni .badge{margin-left:auto;background:var(--amber);color:#111;border-radius:10px;padding:0 7px;font-size:11px;font-weight:800}
+.sb-foot{padding:12px 14px;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px;word-break:break-all}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.tb{position:sticky;top:0;z-index:20;background:rgba(7,9,15,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:10px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tb h2{font-family:var(--serif);font-size:20px}
+.tb .sub{font-size:12px;color:var(--muted)}
+.mnav{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.mnav button{background:none;border:none;border-radius:7px;padding:5px 12px;font-size:16px}
+.mnav button:hover{background:var(--surface3)}
+.mnav .ml{min-width:120px;text-align:center;font-weight:700;font-size:13.5px}
+.pill{border-radius:999px;padding:5px 12px;font-weight:700;font-size:12.5px;border:1px solid var(--border2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.ok{color:var(--green);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.08)}
+.pill.un{color:var(--gold);border-color:rgba(240,180,41,.45);background:rgba(240,180,41,.1)}
+.pill.ov{color:var(--red);border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.1)}
+.save{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.save .sd{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.save.saved .sd{background:var(--green)} .save.saving .sd{background:var(--gold)} .save.error .sd,.save.local .sd{background:var(--amber)}
+.tb-r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.content{padding:20px 22px 90px;max-width:1240px;width:100%}
+.content:focus{outline:none}
+.sec-title{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700;margin:22px 0 10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;color:var(--text)}
+.kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;border-top:3px solid var(--ac,var(--border2))}
+.kl{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.kv{font-family:var(--serif);font-size:26px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+.ks{font-size:12px;color:var(--muted)}
+.kc input{font-family:var(--serif);font-size:22px;font-weight:700;width:100%;margin:4px 0}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:var(--r);padding:12px 14px;margin-bottom:14px;border:1px solid}
+.banner.gold{background:rgba(240,180,41,.08);border-color:rgba(240,180,41,.4)}
+.banner.blue{background:rgba(79,156,249,.08);border-color:rgba(79,156,249,.4)}
+.banner.red{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.4)}
+.banner .grow{flex:1;min-width:220px}
+.ag{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.bar{height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.bar>span{display:block;height:100%;border-radius:4px}
+.alloc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.presets .btn[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.carry{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--border2)}
+.grp{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.gh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);flex-wrap:wrap}
+.gh .glabel{font-weight:700;background:transparent;border:1px solid transparent;flex:1;min-width:140px;font-size:14px}
+.gh .glabel:hover,.gh .glabel:focus{border-color:var(--border2);background:var(--surface)}
+.gh .gtot{font-weight:800;font-variant-numeric:tabular-nums}
+.gsub{font-size:11.5px;color:var(--muted);padding:6px 14px;border-bottom:1px solid var(--border);display:flex;gap:14px;flex-wrap:wrap}
+table.items{width:100%;border-collapse:collapse}
+table.items th{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);font-weight:700}
+table.items td{padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.items tr:last-child td{border-bottom:none}
+table.items tr.dup td{background:rgba(251,191,36,.06)}
+table.items .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.items input[type=text]{width:100%;background:transparent;border-color:transparent}
+table.items input[type=text]:hover,table.items input[type=text]:focus{border-color:var(--border2);background:var(--surface2)}
+table.items input.amt{width:100px}
+.split{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.split input{width:80px;padding:4px 6px}
+.split.bad input{border-color:var(--red)}
+.split-msg{font-size:11px;color:var(--red);width:100%}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:4px;font-weight:700;white-space:nowrap}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+.addrow{display:block;width:100%;background:none;border:none;border-top:1px dashed var(--border);padding:9px;color:var(--muted);font-weight:600}
+.addrow:hover{color:var(--gold)}
+.collapsed .gbody{display:none}
+.pcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.pcc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.pch{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--surface2);gap:8px;flex-wrap:wrap}
+.pch input{width:130px;font-weight:800;color:var(--gold)}
+.pcbar{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap;font-size:12.5px}
+.pcbar .prog{margin-right:auto}
+.pcitems{max-height:560px;overflow:auto}
+.pcrow{display:flex;align-items:center;gap:9px;padding:6px 14px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;color:var(--text)}
+.pcrow input{width:17px;height:17px;accent-color:var(--green);flex-shrink:0}
+.pcrow .n{flex:1;min-width:0}
+.pcrow.done .n{text-decoration:line-through;color:var(--muted)}
+.pcrow .a{font-variant-numeric:tabular-nums}
+.pcf{padding:10px 14px;background:var(--surface2);font-size:13px}
+.pcf div{display:flex;justify-content:space-between;padding:2px 0}
+.pcf .rem{font-weight:800;font-size:15px}
+.health li{margin:8px 0 8px 18px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);background:var(--surface3);border:1px solid var(--border2);padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:100;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.ok{border-color:var(--green)} .toast.bad{border-color:var(--red)}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:14px;padding:20px;max-width:min(520px,94vw);margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin-bottom:10px;font-family:var(--serif)}
+.menu-list{display:flex;flex-direction:column;gap:8px}
+.menu-list .btn{text-align:left}
+@media (max-width:860px){
+  #app{flex-direction:column}
+  .sb{position:fixed;bottom:0;top:auto;left:0;right:0;width:100%;height:auto;z-index:50;border-right:none;border-top:1px solid var(--border);flex-direction:row}
+  .sb-top,.sb-foot{display:none}
+  nav.ni-list{flex-direction:row;padding:4px;justify-content:space-around;overflow-x:auto}
+  .ni{flex-direction:column;gap:2px;font-size:11px;padding:6px 8px;min-width:56px;align-items:center}
+  .ni .ntot{display:none} .ni .badge{margin-left:0}
+  .tb{padding:8px 12px;gap:8px}
+  .tb .ttl{width:100%}
+  .tb-r{margin-left:0;width:100%}
+  .content{padding:14px 12px 110px}
+  table.items thead{display:none}
+  table.items tr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:8px 10px;border-bottom:1px solid var(--border)}
+  table.items td{border:none!important;padding:2px 0}
+  table.items td.c-name{grid-column:1/-1}
+  table.items td.c-annual,table.items td.c-pct{display:none}
+  .kv{font-size:22px}
+  .gh .glabel{flex-basis:100%;order:-1}
+  .gh .gtot{margin-left:auto}
+}
+@media print{.sb,.tb-r,.addrow,.icon-btn{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="login" aria-labelledby="lgTitle">
+  <div class="lbox" id="lbox">
+    <div class="lhead">
+      <h1 id="lgTitle">Budget Dashboard</h1>
+      <p>Private, offline household budgeting. Your data never leaves this PC.</p>
+    </div>
+    <div class="ltabs" role="tablist">
+      <button role="tab" id="tab-sign" aria-selected="true" aria-controls="pane-sign" data-act="tab" data-tab="sign">Sign in</button>
+      <button role="tab" id="tab-create" aria-selected="false" aria-controls="pane-create" data-act="tab" data-tab="create">New user</button>
+      <button role="tab" id="tab-import" aria-selected="false" aria-controls="pane-import" data-act="tab" data-tab="import">Import / open file</button>
+    </div>
+    <div class="lbody">
+      <section id="pane-sign" role="tabpanel" aria-labelledby="tab-sign">
+        <div class="ulist" id="ulist"></div>
+        <div id="noUsers" class="empty hidden">No users on this browser yet.<br>Create a <strong>New user</strong>, or <strong>Import</strong> your existing <code>xj-budget-data.json</code>.</div>
+        <form id="signForm" class="hidden" autocomplete="off">
+          <div class="field">
+            <label for="signPin">Passcode for <strong id="signName"></strong></label>
+            <input id="signPin" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required>
+          </div>
+          <div class="err" id="signErr" role="alert"></div>
+          <button class="btn primary" type="submit" style="width:100%" id="signBtn">Unlock</button>
+          <p class="muted" style="font-size:12px;margin-top:10px" id="signFile"></p>
+        </form>
+      </section>
+      <section id="pane-create" role="tabpanel" aria-labelledby="tab-create" class="hidden">
+        <form id="createForm" autocomplete="off">
+          <div class="field"><label for="cUser">Username (letters, numbers, _ or -)</label><input id="cUser" type="text" required placeholder="xavier"></div>
+          <div class="field"><label for="cName">Display name</label><input id="cName" type="text" placeholder="Xavier Johnson"></div>
+          <div class="row">
+            <div class="field" style="flex:1"><label for="cPin">Passcode (4–8 digits)</label><input id="cPin" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
+            <div class="field" style="flex:1"><label for="cPin2">Repeat passcode</label><input id="cPin2" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" required></div>
+          </div>
+          <div class="note"><strong>No recovery.</strong> Your data file is encrypted with this passcode (AES-GCM). If you forget it, nobody — not even you — can open the file. Keep a plain JSON backup (Menu → Export backup) somewhere safe.</div>
+          <label class="row" style="margin-bottom:12px"><input type="checkbox" id="cAck"> I understand a forgotten passcode cannot be recovered.</label>
+          <div class="err" id="createErr" role="alert"></div>
+          <button class="btn primary" type="submit" style="width:100%">Create user &amp; choose data file</button>
+          <p class="muted fsa-only" style="font-size:12px;margin-top:8px">You will be asked where to save <code>&lt;username&gt;-budget-data.json</code>.</p>
+          <p class="muted nofsa-only hidden" style="font-size:12px;margin-top:8px">This browser can't write files directly: data is kept (encrypted) in the browser and you can download the encrypted file any time from the Menu.</p>
+        </form>
+      </section>
+      <section id="pane-import" role="tabpanel" aria-labelledby="tab-import" class="hidden">
+        <form id="importForm" autocomplete="off">
+          <div class="field"><label for="iFile">Data file (v5 plain JSON, v6 backup, or v6 encrypted file)</label><input id="iFile" type="file" accept=".json,application/json"></div>
+          <div id="iInfo" class="info hidden" aria-live="polite"></div>
+          <div id="iPlain" class="hidden">
+            <div class="field"><label for="iAcc">Account inside the file</label><select id="iAcc"></select></div>
+            <div class="field"><label for="iUser">New username</label><input id="iUser" type="text" placeholder="xavier"></div>
+            <div class="field"><label for="iName">Display name</label><input id="iName" type="text"></div>
+            <div class="row">
+              <div class="field" style="flex:1"><label for="iPin">New passcode (4–8 digits)</label><input id="iPin" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+              <div class="field" style="flex:1"><label for="iPin2">Repeat</label><input id="iPin2" class="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+            </div>
+            <div class="note"><strong>No recovery.</strong> The imported data will be encrypted with this passcode. Old v5 PINs are discarded. The original file is never modified.</div>
+            <label class="row" style="margin-bottom:12px"><input type="checkbox" id="iAck"> I understand a forgotten passcode cannot be recovered.</label>
+          </div>
+          <div id="iEnc" class="hidden">
+            <div class="field"><label for="iEncPin">Passcode for this encrypted file</label><input id="iEncPin" class="pin" type="password" inputmode="numeric" maxlength="8"></div>
+          </div>
+          <div class="err" id="importErr" role="alert"></div>
+          <button class="btn primary" type="submit" style="width:100%" id="importBtn" disabled>Import</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="app" class="hidden">
+  <aside class="sb" aria-label="Main navigation">
+    <div class="sb-top">
+      <div class="sb-brand">Budget Dashboard</div>
+      <div class="sb-user"><span class="avatar" id="sbAv" aria-hidden="true"></span><span id="sbName"></span></div>
+    </div>
+    <nav class="ni-list" id="nav"></nav>
+    <div class="sb-foot"><div>File: <span id="sbFile">—</span></div><div>Ctrl+L locks</div></div>
+  </aside>
+  <div class="main">
+    <header class="tb">
+      <div class="ttl"><h2 id="tbTitle">Overview</h2><div class="sub" id="tbSub"></div></div>
+      <div class="mnav" role="group" aria-label="Month">
+        <button data-act="month" data-d="-1" aria-label="Previous month">‹</button>
+        <span class="ml" id="monthLbl" aria-live="polite"></span>
+        <button data-act="month" data-d="1" aria-label="Next month">›</button>
+      </div>
+      <span class="pill" id="unPill" role="status"></span>
+      <div class="tb-r">
+        <span class="save" id="saveInd" role="status" aria-live="polite"><span class="sd"></span><span class="st">—</span></span>
+        <button class="btn sm hidden" id="permBtn" data-act="grant">Re-connect file</button>
+        <button class="btn sm" data-act="menu" aria-haspopup="dialog">☰ Menu</button>
+        <button class="btn sm" data-act="lock" title="Lock (Ctrl+L)">🔒 Lock</button>
+      </div>
+    </header>
+    <div class="content" id="content" tabindex="-1"></div>
+  </div>
+</div>
+
+<dialog id="menuDlg" aria-labelledby="menuTitle">
+  <h3 id="menuTitle">Menu</h3>
+  <div class="menu-list">
+    <button class="btn" data-act="exportPlain">⬇ Export backup (unencrypted JSON)</button>
+    <button class="btn" data-act="exportEnc">⬇ Download encrypted data file</button>
+    <button class="btn fsa-only" data-act="relink">📁 Save data file to a new location…</button>
+    <button class="btn" data-act="csv">⬇ Export month as CSV</button>
+    <button class="btn" data-act="ynab">🖨 YNAB setup guide (this month)</button>
+    <button class="btn" data-act="clearChecks">○ Clear paycheck checklists (this month)</button>
+    <button class="btn" data-act="chpin">🔑 Change passcode…</button>
+    <div class="field" style="margin:6px 0 0"><label for="autoLockSel">Auto-lock after inactivity</label>
+      <select id="autoLockSel"><option value="0">Off</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></div>
+    <button class="btn danger" data-act="forget">Remove this user from this browser…</button>
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-act="closeDlg">Close</button></div>
+</dialog>
+
+<dialog id="pinDlg" aria-labelledby="pinTitle">
+  <form id="pinForm">
+    <h3 id="pinTitle">Change passcode</h3>
+    <div class="field"><label for="pOld">Current passcode</label><input id="pOld" class="pin" type="password" inputmode="numeric" maxlength="8"></div>
+    <div class="field"><label for="pNew">New passcode (4–8 digits)</label><input id="pNew" class="pin" type="password" inputmode="numeric" maxlength="8"></div>
+    <div class="field"><label for="pNew2">Repeat new passcode</label><input id="pNew2" class="pin" type="password" inputmode="numeric" maxlength="8"></div>
+    <div class="note"><strong>No recovery.</strong> Older copies/backups of the encrypted file still need the old passcode.</div>
+    <div class="err" id="pinErr" role="alert"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-act="closeDlg">Cancel</button><button class="btn primary" type="submit">Change</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+// ═══ CONSTANTS & HELPERS ═══
+const APP_VERSION=6;
+const ENC_FORMAT='xj-budget-encrypted';
+const PLAIN_FORMAT='xj-budget-plain';
+const PBKDF2_ITER=600000;
+const FSA=typeof window.showSaveFilePicker==='function'&&typeof window.showOpenFilePicker==='function';
+const MOS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const BUCKET_META={needs:{label:'Needs / Essentials',color:'#10d98c'},savings:{label:'Savings & Debt Payoff',color:'#4f9cf9'},wants:{label:'Wants / Non-Essentials',color:'#f472b6'}};
+const PRESETS=[[75,15,10],[70,20,10],[70,15,15],[60,30,10],[50,40,10],[50,30,20]];
+const $=id=>document.getElementById(id);
+const r2=n=>Math.round((+n||0)*100)/100;
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0;};
+const money=n=>(n<-0.004?'-$':'$')+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=n=>(isFinite(n)?n:0).toFixed(1)+'%';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=o=>JSON.parse(JSON.stringify(o));
+// Month keys: "YYYY_M" with M = 0-based JS month (0=Jan … 11=Dec) — identical to v5 so existing files keep working.
+const mkey=(y,m)=>y+'_'+m;
+const parseKey=k=>{const [y,m]=String(k).split('_').map(Number);return {y,m};};
+const keyOrd=k=>{const p=parseKey(k);return p.y*12+p.m;};
+const keyLabel=k=>{const p=parseKey(k);return MOS[p.m]+' '+p.y;};
+const initials=n=>(String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'?').toUpperCase();
+const b64=buf=>{const b=new Uint8Array(buf);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+// ═══ CRYPTO (Web Crypto; available on file:// in Chrome/Edge) ═══
+// One PBKDF2-SHA256 run → 512 bits: bytes 0-31 = AES-GCM key (non-extractable), bytes 32-63 → SHA-256 → stored login verifier.
+async function deriveAll(pass,saltB64,iter){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unb64(saltB64),iterations:iter},base,512));
+  const key=await crypto.subtle.importKey('raw',bits.slice(0,32),{name:'AES-GCM'},false,['encrypt','decrypt']);
+  const verifier=b64(await crypto.subtle.digest('SHA-256',bits.slice(32)));
+  bits.fill(0);
+  return {key,verifier};
+}
+function safeEq(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
+async function encryptData(obj,key,user,saltB64,iter){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const aad=new TextEncoder().encode(ENC_FORMAT+':'+user);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},key,new TextEncoder().encode(JSON.stringify(obj)));
+  return {format:ENC_FORMAT,version:1,user,savedAt:new Date().toISOString(),
+    kdf:{name:'PBKDF2',hash:'SHA-256',iterations:iter,salt:saltB64},
+    cipher:{name:'AES-GCM',iv:b64(iv),aad:'format:user'},ciphertext:b64(ct)};
+}
+async function decryptWrapper(w,key){
+  const aad=new TextEncoder().encode(ENC_FORMAT+':'+w.user);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(w.cipher.iv),additionalData:aad},key,unb64(w.ciphertext));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const isWrapper=o=>!!(o&&o.format===ENC_FORMAT&&o.ciphertext&&o.kdf&&o.cipher);
+
+// ═══ INDEXEDDB user registry: {username, displayName, salt, iter, verifier, handle, fileName, cache(encrypted wrapper text), autoLock, fails, lockUntil} ═══
+let _db;
+function db(){return _db||(_db=new Promise((res,rej)=>{const q=indexedDB.open('budget_dashboard_v6',1);q.onupgradeneeded=()=>q.result.createObjectStore('users',{keyPath:'username'});q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));}
+async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('users',mode);const r=fn(t.objectStore('users'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);});}
+const usersAll=()=>idb('readonly',s=>s.getAll());
+const userGet=u=>idb('readonly',s=>s.get(u));
+const userPut=rec=>idb('readwrite',s=>s.put(rec));
+const userDel=u=>idb('readwrite',s=>s.delete(u));
+
+// ═══ DATA MODEL ═══
+// DATA = {format:'xj-budget-plain', version:6, userId, displayName, lastSaved, months:{"YYYY_M":Month}, importLog?}
+function freshMonth(){
+  return {partners:{p1:'Partner 1',p2:'Partner 2'},income:0,paycheck1:0,paycheck2:0,
+    alloc:{needs:75,savings:15,wants:10},pcChecked:{},
+    buckets:[
+      {id:'needs',label:BUCKET_META.needs.label,color:BUCKET_META.needs.color,groups:[{id:uid(),label:'Housing',items:[]},{id:uid(),label:'Transportation',items:[]},{id:uid(),label:'Food & Groceries',items:[]},{id:uid(),label:'Health & Insurance',items:[]}]},
+      {id:'savings',label:BUCKET_META.savings.label,color:BUCKET_META.savings.color,groups:[{id:uid(),label:'Savings Goals',items:[]},{id:uid(),label:'Debt Payoff',items:[]}]},
+      {id:'wants',label:BUCKET_META.wants.label,color:BUCKET_META.wants.color,groups:[{id:uid(),label:'Subscriptions',items:[]},{id:uid(),label:'Fun Money',items:[]}]}
+    ]};
+}
+// Repairs structure in place and returns human-readable fixes. Never deletes user items.
+function normalizeMonth(m){
+  const fixes=[];
+  if(!m.alloc&&m.allocations) m.alloc=m.allocations;
+  if(!m.alloc||typeof m.alloc!=='object'){m.alloc={needs:75,savings:15,wants:10};fixes.push('added default allocation');}
+  ['needs','savings','wants'].forEach(k=>m.alloc[k]=Math.round(num(m.alloc[k])));
+  if(!m.partners) m.partners={p1:'Partner 1',p2:'Partner 2'};
+  m.income=r2(num(m.income));
+  if(m.paycheck1===undefined&&m.paycheck2===undefined){m.paycheck1=r2(m.income/2);m.paycheck2=r2(m.income-m.paycheck1);}
+  m.paycheck1=r2(num(m.paycheck1));m.paycheck2=r2(num(m.paycheck2));
+  if(!Array.isArray(m.buckets)) m.buckets=[];
+  Object.keys(BUCKET_META).forEach(id=>{if(!m.buckets.find(b=>b.id===id)){m.buckets.push({id,label:BUCKET_META[id].label,color:BUCKET_META[id].color,groups:[]});fixes.push('added missing '+id+' bucket');}});
+  const seen=new Set();let owners=0,ids=0,pcs=0;
+  m.buckets.forEach(b=>{
+    b.color=b.color||BUCKET_META[b.id]?.color||'#999';b.label=b.label||BUCKET_META[b.id]?.label||b.id;
+    if(!Array.isArray(b.groups)) b.groups=[];
+    b.groups.forEach(g=>{
+      if(!g.id||seen.has('g:'+g.id)) g.id=uid();
+      seen.add('g:'+g.id); g.label=String(g.label??'Category');
+      if(!Array.isArray(g.items)) g.items=[];
+      g.items.forEach(i=>{
+        if(i.amt===undefined&&i.amount!==undefined) i.amt=i.amount;
+        i.amt=r2(num(i.amt)); i.label=String(i.label??'Item');
+        if(i.pc===undefined&&i.paycheck!==undefined) i.pc=i.paycheck;
+        if(i.pc!=='split'){const p=parseInt(i.pc,10);if(p!==1&&p!==2){i.pc=1;pcs++;}else i.pc=p;}
+        else {i.pc1amt=r2(num(i.pc1amt));i.pc2amt=r2(num(i.pc2amt));}
+        if(!['p1','p2','shared'].includes(i.owner)){i.owner='p1';owners++;}
+        if(!i.id||seen.has('i:'+i.id)){i.id=uid();ids++;}
+        seen.add('i:'+i.id);
+      });
+    });
+  });
+  if(owners) fixes.push(owners+' item(s) had no owner → set to Partner 1 ('+m.partners.p1+')');
+  if(ids) fixes.push(ids+' duplicate/missing item id(s) regenerated');
+  if(pcs) fixes.push(pcs+' item(s) had an invalid paycheck → set to PC #1');
+  if(!m.pcChecked||typeof m.pcChecked!=='object') m.pcChecked={};
+  let orphan=0;for(const k of Object.keys(m.pcChecked)){if(!seen.has('i:'+k.replace(/@[12]$/,''))){delete m.pcChecked[k];orphan++;}}
+  if(orphan) fixes.push(orphan+' stale checklist tick(s) removed (their items no longer exist)');
+  return fixes;
+}
+const allItems=m=>m.buckets.flatMap(b=>b.groups.flatMap(g=>g.items.map(i=>({b,g,i}))));
+const bucketTotal=b=>r2(b.groups.reduce((s,g)=>s+g.items.reduce((ss,i)=>ss+i.amt,0),0));
+function monthTotals(m){
+  const assigned=r2(m.buckets.reduce((s,b)=>s+bucketTotal(b),0));
+  const carry=m.carryover&&m.carryover.applied?r2(m.carryover.amt):0;
+  const available=r2(m.income+carry);
+  let pc1=0,pc2=0;
+  allItems(m).forEach(({i})=>{if(i.pc==='split'){pc1+=i.pc1amt;pc2+=i.pc2amt;}else if(i.pc===2)pc2+=i.amt;else pc1+=i.amt;});
+  return {assigned,carry,available,unassigned:r2(available-assigned),pc1:r2(pc1),pc2:r2(pc2)};
+}
+function healthIssues(m){
+  const out=[],map=new Map();
+  allItems(m).forEach(x=>{const k=x.b.id+'|'+x.g.label.trim().toLowerCase()+'|'+x.i.label.trim().toLowerCase().replace(/\s+/g,' ');if(!map.has(k))map.set(k,[]);map.get(k).push(x);});
+  // same bucket+category+name+OWNER = likely duplicate; same name with different owners = per-partner copies (info only)
+  for(const list of map.values()) if(list.length>1){
+    const byOwner=new Map();list.forEach(x=>{if(!byOwner.has(x.i.owner))byOwner.set(x.i.owner,[]);byOwner.get(x.i.owner).push(x);});
+    let dup=false;for(const l of byOwner.values()) if(l.length>1){out.push({type:'dup',list:l});dup=true;}
+    if(!dup) out.push({type:'samename',list});
+  }
+  allItems(m).forEach(x=>{if(x.i.pc==='split'&&Math.abs(r2(x.i.pc1amt+x.i.pc2amt)-x.i.amt)>0.004) out.push({type:'split',x});});
+  if(Math.abs(r2(m.paycheck1+m.paycheck2)-m.income)>0.004) out.push({type:'pcinc'});
+  const a=m.alloc.needs+m.alloc.savings+m.alloc.wants; if(a!==100) out.push({type:'alloc',a});
+  return out;
+}
+const realIssues=m=>healthIssues(m).filter(x=>x.type!=='samename');
+function prevExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko<o&&(!best||ko>keyOrd(best)))best=k;}return best;}
+function nextExisting(months,key){const o=keyOrd(key);let best=null;for(const k of Object.keys(months)){const ko=keyOrd(k);if(ko>o&&(!best||ko<keyOrd(best)))best=k;}return best;}
+// ROLLOVER: copy a month's structure into a missing month; reset checklists; NEVER overwrite.
+function rolloverMonth(months,key,fromKey){
+  if(months[key]) return null;
+  const src=months[fromKey]; if(!src) return null;
+  const m=clone(src);
+  m.pcChecked={};
+  ['carryover','rolledFrom','createdAt','rolloverSeen'].forEach(k=>delete m[k]);
+  normalizeMonth(m);  // item ids are KEPT (still unique) so the same bill is traceable month to month
+  m.rolledFrom=fromKey; m.createdAt=new Date().toISOString();
+  if(keyOrd(fromKey)<keyOrd(key)){const un=monthTotals(src).unassigned;if(un>0.004) m.carryover={from:fromKey,amt:un,applied:false,decided:false};}
+  months[key]=m;
+  return m;
+}
+// ═══ SESSION STATE ═══
+const S={rec:null,key:null,data:null,cur:null,screen:'overview',collapsed:new Set(),saveChain:Promise.resolve(),saveTimer:null,lockTimer:null,dirtyLocal:false};
+const M=()=>S.data.months[S.cur];
+
+// ═══ PERSISTENCE: encrypted wrapper → IndexedDB cache (always) + data file (File System Access API, when linked) ═══
+function setSave(cls,txt,title){const el=$('saveInd');el.className='save '+cls;el.querySelector('.st').textContent=txt;el.title=title||'';}
+function schedSave(){clearTimeout(S.saveTimer);setSave('saving','Saving…');S.saveTimer=setTimeout(()=>{S.saveTimer=null;saveNow();},350);}
+function saveNow(){clearTimeout(S.saveTimer);S.saveTimer=null;S.saveChain=S.saveChain.then(doSave,doSave);return S.saveChain;}
+async function doSave(){
+  if(!S.data||!S.key) return;
+  const rec=S.rec,key=S.key,data=S.data;
+  try{
+    data.lastSaved=new Date().toISOString();
+    const w=await encryptData(data,key,rec.username,rec.salt,rec.iter);
+    const text=JSON.stringify(w,null,1);
+    rec.cache=text; rec.cacheSavedAt=w.savedAt;
+    let wrote=false,err='';
+    if(rec.handle&&FSA){
+      for(let a=0;a<3&&!wrote;a++){
+        try{
+          if((await rec.handle.queryPermission({mode:'readwrite'}))!=='granted'){err='permission';break;}
+          const wr=await rec.handle.createWritable();await wr.write(text);await wr.close();wrote=true;
+        }catch(e){err=e.message||String(e);await new Promise(r=>setTimeout(r,300*(a+1)));} // e.g. file locked by cloud sync
+      }
+    }
+    await userPut(rec);
+    if(S.rec!==rec) return;
+    $('permBtn').classList.toggle('hidden',!(rec.handle&&err==='permission'));
+    if(wrote) setSave('saved','Saved','Encrypted file '+(rec.fileName||'')+' updated '+new Date().toLocaleTimeString());
+    else if(rec.handle&&FSA) setSave('error',err==='permission'?'Saved in browser · file needs permission':'Saved in browser · file write failed','File error: '+err+'. Data is safe in this browser; Menu → Download encrypted data file for a disk copy.');
+    else {S.dirtyLocal=true;setSave('local','Saved in browser','No data file linked. Menu → Download encrypted data file keeps a copy on disk.');}
+  }catch(e){console.error(e);setSave('error','Save failed',e.message);}
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);}
+const fileNameFor=u=>u+'-budget-data.json';
+function pickSaveHandle(username){return window.showSaveFilePicker({suggestedName:fileNameFor(username),types:[{description:'Budget data (encrypted JSON)',accept:{'application/json':['.json']}}]});}
+
+// ═══ LOGIN SCREEN ═══
+let selUser=null,importParsed=null;
+function showTab(t){
+  ['sign','create','import'].forEach(x=>{$('tab-'+x).setAttribute('aria-selected',String(x===t));$('pane-'+x).classList.toggle('hidden',x!==t);});
+  ['signErr','createErr','importErr'].forEach(i=>$(i).textContent='');
+}
+async function renderUsers(){
+  const list=(await usersAll()).sort((a,b)=>(b.lastLogin||'').localeCompare(a.lastLogin||''));
+  const ul=$('ulist');ul.innerHTML='';
+  $('noUsers').classList.toggle('hidden',list.length>0);
+  list.forEach(u=>{
+    const b=document.createElement('button');b.type='button';b.className='uchip';b.dataset.act='pickUser';b.dataset.u=u.username;
+    b.setAttribute('aria-pressed',String(selUser===u.username));
+    b.innerHTML=`<span class="avatar" aria-hidden="true">${esc(initials(u.displayName||u.username))}</span><span><span class="nm">${esc(u.displayName||u.username)}</span><br><span class="sub">@${esc(u.username)} · ${esc(u.fileName||'browser storage')}</span></span>`;
+    ul.appendChild(b);
+  });
+  if(!list.length) $('signForm').classList.add('hidden');
+  else if(list.length===1&&!selUser) await pickUser(list[0].username);
+  return list;
+}
+async function pickUser(u){
+  selUser=u;const rec=await userGet(u);if(!rec)return;
+  document.querySelectorAll('.uchip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.u===u)));
+  $('signForm').classList.remove('hidden');$('signName').textContent=rec.displayName||u;$('signPin').value='';$('signErr').textContent='';
+  $('signFile').textContent=rec.handle?('Data file: '+rec.fileName+' (encrypted). You may be asked to allow access to it.'):'Data stored (encrypted) in this browser.';
+  setTimeout(()=>$('signPin').focus(),0);
+}
+function shake(){const b=$('lbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}
+const validPin=p=>/^\d{4,8}$/.test(p);
+const validUser=u=>/^[a-z0-9_-]{2,32}$/.test(u);
+function newData(userId,name){return {format:PLAIN_FORMAT,version:APP_VERSION,userId,displayName:name,lastSaved:null,months:{}};}
+
+async function doSignIn(ev){
+  ev.preventDefault();
+  const pin=$('signPin').value.trim(),err=$('signErr');err.textContent='';
+  const rec=await userGet(selUser);if(!rec){err.textContent='User not found.';return;}
+  if(rec.lockUntil&&Date.now()<rec.lockUntil){err.textContent='Too many attempts. Try again in '+Math.ceil((rec.lockUntil-Date.now())/1000)+'s.';return;}
+  if(!validPin(pin)){err.textContent='Passcode must be 4–8 digits.';return;}
+  // Ask for file permission first, while the click's user activation is still valid.
+  let perm='denied';
+  if(rec.handle&&FSA){try{perm=await rec.handle.queryPermission({mode:'readwrite'});if(perm!=='granted')perm=await rec.handle.requestPermission({mode:'readwrite'});}catch(e){perm='denied';}}
+  const btn=$('signBtn');btn.disabled=true;btn.textContent='Unlocking…';
+  try{
+    const {key,verifier}=await deriveAll(pin,rec.salt,rec.iter);
+    if(!safeEq(verifier,rec.verifier)){
+      rec.fails=(rec.fails||0)+1;if(rec.fails>=5) rec.lockUntil=Date.now()+30000*Math.pow(2,Math.min(rec.fails-5,5));
+      await userPut(rec);shake();err.textContent='Incorrect passcode.'+(rec.fails>=3?' ('+rec.fails+' failed attempts'+(rec.fails>=5?', locked for a while':'')+')':'');return;
+    }
+    rec.fails=0;rec.lockUntil=0;
+    let wrapper=null,src='browser';
+    const cacheW=rec.cache?JSON.parse(rec.cache):null;
+    if(perm==='granted'){try{const t=await (await rec.handle.getFile()).text();if(t.trim()){const fw=JSON.parse(t);if(isWrapper(fw)){wrapper=fw;src='file';}}}catch(e){console.warn('file read failed',e);}}
+    if(cacheW&&(!wrapper||(cacheW.savedAt||'')>(wrapper.savedAt||''))){wrapper=cacheW;src=perm==='granted'?'browser copy (newer than file)':'browser copy';}
+    let data;
+    if(!wrapper) data=newData(rec.username,rec.displayName);
+    else{
+      let k=key;
+      if(wrapper.kdf.salt!==rec.salt) k=(await deriveAll(pin,wrapper.kdf.salt,wrapper.kdf.iterations)).key;
+      try{data=await decryptWrapper(wrapper,k);}catch(e){err.textContent='Passcode accepted, but the data file could not be decrypted (wrong file or damaged).';return;}
+      if(wrapper.kdf.salt!==rec.salt){rec.salt=wrapper.kdf.salt;rec.iter=wrapper.kdf.iterations;const r=await deriveAll(pin,rec.salt,rec.iter);rec.verifier=r.verifier;k=r.key;}
+      rec.lastLogin=new Date().toISOString();await userPut(rec);
+      enterApp(rec,k,data,src);return;
+    }
+    rec.lastLogin=new Date().toISOString();await userPut(rec);
+    enterApp(rec,key,data,src);
+  }catch(e){console.error(e);err.textContent='Unlock failed: '+e.message;}
+  finally{btn.disabled=false;btn.textContent='Unlock';$('signPin').value='';}
+}
+async function createUserRecord({username,displayName,pin,handle}){
+  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+  const {key,verifier}=await deriveAll(pin,salt,PBKDF2_ITER);
+  const rec={username,displayName,salt,iter:PBKDF2_ITER,verifier,handle:handle||null,fileName:handle?handle.name:null,created:new Date().toISOString(),lastLogin:new Date().toISOString(),autoLock:15,fails:0};
+  return {rec,key};
+}
+async function maybePickFile(username){
+  if(!FSA) return null;
+  try{return await pickSaveHandle(username);}catch(e){if(e.name==='AbortError'){toast('No file chosen — data is kept in this browser. Menu → Save data file to a new location… to add one.');return null;}throw e;}
+}
+async function doCreate(ev){
+  ev.preventDefault();
+  const err=$('createErr');err.textContent='';
+  const username=$('cUser').value.trim().toLowerCase(),displayName=$('cName').value.trim()||username,pin=$('cPin').value.trim();
+  if(!validUser(username)) return err.textContent='Username: 2–32 characters — letters, numbers, _ or -.';
+  if(await userGet(username)) return err.textContent='That username already exists on this browser.';
+  if(!validPin(pin)) return err.textContent='Passcode must be 4–8 digits.';
+  if(pin!==$('cPin2').value.trim()) return err.textContent='Passcodes do not match.';
+  if(!$('cAck').checked) return err.textContent='Please confirm you understand passcodes cannot be recovered.';
+  try{
+    const handle=await maybePickFile(username);
+    const {rec,key}=await createUserRecord({username,displayName,pin,handle});
+    const data=newData(username,displayName);
+    const now=new Date();const m=freshMonth();m.partners.p1=displayName.split(' ')[0]||'Partner 1';data.months[mkey(now.getFullYear(),now.getMonth())]=m;
+    await userPut(rec);$('createForm').reset();
+    enterApp(rec,key,data,'new');await saveNow();
+  }catch(e){console.error(e);err.textContent='Could not create user: '+e.message;}
+}
+
+// ═══ IMPORT (v5 plain, v6 plain backup, v6 encrypted) ═══
+async function onImportFile(){
+  const f=$('iFile').files[0];const info=$('iInfo'),err=$('importErr');err.textContent='';importParsed=null;
+  ['iPlain','iEnc'].forEach(i=>$(i).classList.add('hidden'));$('importBtn').disabled=true;info.classList.add('hidden');
+  if(!f) return;
+  let obj;try{obj=JSON.parse(await f.text());}catch(e){err.textContent='Not a valid JSON file: '+e.message;return;}
+  if(isWrapper(obj)){
+    importParsed={kind:'enc',obj};$('iEnc').classList.remove('hidden');
+    info.innerHTML='Encrypted v6 data file for <strong>@'+esc(obj.user)+'</strong> (saved '+esc(new Date(obj.savedAt).toLocaleString())+'). Enter its passcode to add it to this browser.';
+    $('importBtn').textContent='Open encrypted file';
+  }else if(obj&&obj.budgets&&typeof obj.budgets==='object'&&obj.format!==PLAIN_FORMAT){
+    const ids=Object.keys(obj.budgets);const accs=Array.isArray(obj.accounts)?obj.accounts:[];
+    if(!ids.length){err.textContent='This file has no budgets in it.';return;}
+    $('iAcc').innerHTML=ids.map(id=>{const a=accs.find(x=>x.id===id);const n=a?((a.firstName||'')+' '+(a.lastName||'')).trim():id;return `<option value="${esc(id)}">${esc(n||id)} (${esc(id)}) — ${Object.keys(obj.budgets[id]||{}).length} month(s)</option>`;}).join('');
+    importParsed={kind:'v5',obj};fillImportDefaults();$('iPlain').classList.remove('hidden');
+    info.innerHTML='Plain (unencrypted) v5 file with '+ids.length+' account(s). It will be copied into a new encrypted user; <strong>the original file is not changed</strong>.';
+    $('importBtn').textContent='Import into new user';
+  }else if(obj&&obj.format===PLAIN_FORMAT&&obj.months){
+    importParsed={kind:'plain',obj};$('iAcc').innerHTML=`<option value="${esc(obj.userId)}">${esc(obj.displayName||obj.userId)} — ${Object.keys(obj.months).length} month(s)</option>`;
+    fillImportDefaults();$('iPlain').classList.remove('hidden');
+    info.innerHTML='Unencrypted v6 backup. It will be imported into a new encrypted user.';$('importBtn').textContent='Import into new user';
+  }else{err.textContent='Unrecognised file format.';return;}
+  info.classList.remove('hidden');$('importBtn').disabled=false;
+}
+function fillImportDefaults(){
+  const p=importParsed;if(!p)return;const id=$('iAcc').value;let name=id;
+  if(p.kind==='v5'){const a=(p.obj.accounts||[]).find(x=>x.id===id);if(a)name=((a.firstName||'')+' '+(a.lastName||'')).trim()||id;}else name=p.obj.displayName||id;
+  $('iUser').value=String(name.split(' ')[0]||id).toLowerCase().replace(/[^a-z0-9_-]/g,'');$('iName').value=name;
+}
+async function doImport(ev){
+  ev.preventDefault();const err=$('importErr');err.textContent='';
+  const p=importParsed;if(!p) return;
+  try{
+    if(p.kind==='enc'){
+      const pin=$('iEncPin').value.trim();if(!validPin(pin)) return err.textContent='Passcode must be 4–8 digits.';
+      const w=p.obj;const {key,verifier}=await deriveAll(pin,w.kdf.salt,w.kdf.iterations);
+      let data;try{data=await decryptWrapper(w,key);}catch(e){shake();return err.textContent='Wrong passcode (or the file is damaged).';}
+      const existing=await userGet(w.user);
+      if(existing&&!confirm('User @'+w.user+' already exists on this browser. Replace its registration with this file? (No file on disk is changed.)')) return;
+      let handle=null;
+      if(FSA&&confirm('Keep auto-saving this user to an encrypted file on disk?\n\nOK = choose where (you may pick this same file)\nCancel = keep the data in this browser only')) handle=await maybePickFile(w.user);
+      const rec={username:w.user,displayName:data.displayName||w.user,salt:w.kdf.salt,iter:w.kdf.iterations,verifier,handle,fileName:handle?handle.name:null,created:new Date().toISOString(),lastLogin:new Date().toISOString(),autoLock:existing?.autoLock??15,fails:0};
+      await userPut(rec);$('importForm').reset();enterApp(rec,key,data,'imported file');await saveNow();return;
+    }
+    const username=$('iUser').value.trim().toLowerCase(),displayName=$('iName').value.trim()||username,pin=$('iPin').value.trim();
+    if(!validUser(username)) return err.textContent='Username: 2–32 characters — letters, numbers, _ or -.';
+    if(await userGet(username)) return err.textContent='That username already exists on this browser.';
+    if(!validPin(pin)) return err.textContent='Passcode must be 4–8 digits.';
+    if(pin!==$('iPin2').value.trim()) return err.textContent='Passcodes do not match.';
+    if(!$('iAck').checked) return err.textContent='Please confirm you understand passcodes cannot be recovered.';
+    const srcId=$('iAcc').value;
+    const months=clone(p.kind==='v5'?p.obj.budgets[srcId]:p.obj.months)||{};
+    const data=newData(username,displayName);const report=[];
+    for(const k of Object.keys(months).sort((a,b)=>keyOrd(a)-keyOrd(b))){
+      if(!/^\d{4}_\d{1,2}$/.test(k)||parseKey(k).m>11){report.push('skipped unrecognised month key '+k);continue;}
+      const m=months[k];if(!m||typeof m!=='object'){report.push('skipped empty month '+k);continue;}
+      normalizeMonth(m).forEach(x=>report.push(keyLabel(k)+': '+x));data.months[k]=m;
+    }
+    data.importLog={at:new Date().toISOString(),from:p.kind,sourceAccount:srcId,fixes:report};
+    const handle=await maybePickFile(username);
+    const {rec,key}=await createUserRecord({username,displayName,pin,handle});
+    await userPut(rec);$('importForm').reset();['iPlain','iEnc','iInfo'].forEach(i=>$(i).classList.add('hidden'));$('importBtn').disabled=true;importParsed=null;
+    enterApp(rec,key,data,'import');await saveNow();
+    toast('Imported '+Object.keys(data.months).length+' month(s)'+(report.length?' · '+report.length+' automatic fix(es) — see Health':''),'ok');
+  }catch(e){console.error(e);err.textContent='Import failed: '+e.message;}
+}
+
+// ═══ ENTER / LOCK ═══
+function enterApp(rec,key,data,src){
+  S.rec=rec;S.key=key;S.data=data;S.collapsed=new Set();
+  if(!data.months) data.months={};
+  Object.values(data.months).forEach(normalizeMonth);
+  const now=new Date();S.cur=mkey(now.getFullYear(),now.getMonth());
+  let created=null;
+  if(!data.months[S.cur]){
+    const prev=prevExisting(data.months,S.cur);
+    if(prev){rolloverMonth(data.months,S.cur,prev);created=prev;}
+    else if(!Object.keys(data.months).length) data.months[S.cur]=freshMonth();
+  }
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');
+  $('sbAv').textContent=initials(rec.displayName||rec.username);$('sbName').textContent=rec.displayName||rec.username;
+  $('sbFile').textContent=rec.fileName||'browser only';
+  $('autoLockSel').value=String(rec.autoLock??15);
+  setSave(src==='file'?'saved':'local','Loaded from '+src);
+  S.screen='overview';render();armAutoLock();
+  if(created){toast('Created '+keyLabel(S.cur)+' from '+keyLabel(created),'ok');schedSave();}
+}
+async function lock(reason){
+  if(!S.key) return;
+  try{await saveNow();}catch(e){}
+  const u=S.rec.username;
+  S.key=null;S.data=null;S.rec=null;clearTimeout(S.lockTimer);
+  $('content').innerHTML='';$('app').classList.add('hidden');$('login').classList.remove('hidden');
+  ['menuDlg','pinDlg'].forEach(d=>{if($(d).open)$(d).close();});
+  showTab('sign');selUser=null;await renderUsers();await pickUser(u);
+  if(reason) $('signErr').textContent=reason;
+}
+function armAutoLock(){
+  clearTimeout(S.lockTimer);if(!S.rec)return;
+  const min=+S.rec.autoLock||0;if(!min)return;
+  S.lockTimer=setTimeout(()=>lock('Locked after '+min+' minutes of inactivity.'),min*60000);
+}
+['pointerdown','keydown','wheel','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{if(S.key)armAutoLock();},{passive:true}));
+// ═══ RENDERING ═══
+const SCREENS={overview:'Overview',needs:'Needs & Essentials',savings:'Savings & Debt Payoff',wants:'Wants & Non-Essentials',paycheck:'Paycheck Split',health:'Data health'};
+const unCls=u=>u<-0.004?'neg':u>0.004?'warn':'pos';
+function render(){
+  const m=M();
+  $('monthLbl').textContent=keyLabel(S.cur);
+  renderNav(m);
+  $('tbTitle').textContent=SCREENS[S.screen];
+  const c=$('content');
+  if(!m){$('tbSub').textContent='No budget for this month yet';setPill(null);c.innerHTML=renderMissing();return;}
+  const t=monthTotals(m);setPill(t);
+  const sub={overview:'Monthly summary & allocation',paycheck:'Bi-weekly breakdown & checklists',health:'Duplicates, split errors and totals'};
+  $('tbSub').textContent=sub[S.screen]||((m.alloc[S.screen]||0)+'% target · '+money(t.available*(m.alloc[S.screen]||0)/100)+' / mo');
+  c.innerHTML=S.screen==='overview'?renderOverview(m,t):S.screen==='paycheck'?renderPaycheck(m,t):S.screen==='health'?renderHealth(m,t):renderBucket(m,S.screen,t);
+}
+function setPill(t){
+  const p=$('unPill');
+  if(!t){p.className='pill';p.textContent='—';return;}
+  const u=t.unassigned;
+  if(Math.abs(u)<0.005){p.className='pill ok';p.textContent='✓ Every dollar assigned';}
+  else if(u>0){p.className='pill un';p.textContent=money(u)+' unassigned';}
+  else{p.className='pill ov';p.textContent=money(-u)+' over-assigned';}
+}
+function renderNav(m){
+  const issues=m?realIssues(m).length:0;
+  const it=[['overview','◎','Overview'],['needs','','Needs'],['savings','','Savings'],['wants','','Wants'],['paycheck','⇄','Paychecks'],['health','✚','Health']];
+  $('nav').innerHTML=it.map(([id,ic,l])=>{
+    const b=m&&m.buckets.find(x=>x.id===id);
+    const right=b?`<span class="ntot">${money(bucketTotal(b))}</span>`:(id==='health'&&issues?`<span class="badge" title="${issues} issue(s)">${issues}</span><span class="sr"> issues</span>`:'');
+    const icon=BUCKET_META[id]?`<span class="dot" style="background:${BUCKET_META[id].color}" aria-hidden="true"></span>`:`<span aria-hidden="true">${ic}</span>`;
+    return `<button class="ni" data-act="go" data-s="${id}" ${S.screen===id?'aria-current="page"':''}>${icon}<span>${l}</span>${right}</button>`;
+  }).join('');
+}
+function renderMissing(){
+  const prev=prevExisting(S.data.months,S.cur),next=nextExisting(S.data.months,S.cur);
+  return `<div class="card empty" style="padding:40px 20px">
+    <h3 style="font-family:var(--serif);font-size:20px;color:var(--text);margin-bottom:8px">No budget for ${esc(keyLabel(S.cur))}</h3>
+    <p style="margin-bottom:16px">This month is before your first budget, so nothing was created automatically.</p>
+    <div class="row" style="justify-content:center">
+      ${prev?`<button class="btn primary" data-act="createFrom" data-k="${prev}">Copy from ${esc(keyLabel(prev))}</button>`:''}
+      ${next?`<button class="btn primary" data-act="createFrom" data-k="${next}">Copy structure from ${esc(keyLabel(next))}</button>`:''}
+      <button class="btn" data-act="createBlank">Start blank</button>
+      ${next?`<button class="btn" data-act="jump" data-k="${next}">Go to ${esc(keyLabel(next))} →</button>`:''}
+    </div></div>`;
+}
+function renderOverview(m,t){
+  const sav=bucketTotal(m.buckets.find(b=>b.id==='savings'));
+  const savR=t.available>0?sav/t.available*100:0,u=t.unassigned,asum=m.alloc.needs+m.alloc.savings+m.alloc.wants;
+  let h='';
+  if(m.carryover&&!m.carryover.decided)
+    h+=`<div class="banner gold" role="region" aria-label="Carry-over offer"><div class="grow"><strong>${money(m.carryover.amt)}</strong> was left unassigned in ${esc(keyLabel(m.carryover.from))}. Carry it into ${esc(keyLabel(S.cur))} as extra money to assign? <span class="muted">(Only do this if that money really is still in your account.)</span></div>
+      <button class="btn primary sm" data-act="carry" data-v="1">Carry over ${money(m.carryover.amt)}</button><button class="btn sm" data-act="carry" data-v="0">No thanks</button></div>`;
+  if(m.rolledFrom&&!m.rolloverSeen) h+=`<div class="banner blue"><div class="grow">Created from <strong>${esc(keyLabel(m.rolledFrom))}</strong>: income, paychecks, allocation and every item were copied; paycheck checklists start empty.</div><button class="btn sm" data-act="seenRoll">Got it</button></div>`;
+  if(u<-0.004) h+=`<div class="banner red"><div class="grow">You've assigned <strong>${money(-u)}</strong> more than you have this month.</div></div>`;
+  const iss=realIssues(m);
+  if(iss.length) h+=`<div class="banner gold"><div class="grow"><strong>${iss.length}</strong> data issue(s) need a look (duplicates, split or total mismatches).</div><button class="btn sm" data-act="go" data-s="health">Review</button></div>`;
+  h+=`<div class="kg">
+    <div class="kc" style="--ac:var(--gold)"><label class="kl" for="incIn">Monthly income</label><input id="incIn" type="number" step="0.01" min="0" value="${m.income}" data-act="income"><div class="ks">PC1 ${money(m.paycheck1)} + PC2 ${money(m.paycheck2)}</div></div>
+    ${t.carry?`<div class="kc" style="--ac:var(--blue)"><div class="kl">Carried over</div><div class="kv">${money(t.carry)}</div><div class="ks">from ${esc(keyLabel(m.carryover.from))} · <button class="icon-btn" data-act="carry" data-v="0">remove</button></div></div>`:''}
+    <div class="kc" style="--ac:var(--red)"><div class="kl">Assigned</div><div class="kv">${money(t.assigned)}</div><div class="ks">${t.available>0?pct(t.assigned/t.available*100):'0%'} of available</div></div>
+    <div class="kc" style="--ac:${u<-0.004?'var(--red)':u>0.004?'var(--gold)':'var(--green)'}" id="kUn"><div class="kl">Unassigned</div><div class="kv ${unCls(u)}">${money(u)}</div><div class="ks">${u>0.004?'Give these dollars a job':u<-0.004?'Over-assigned':'Every dollar has a job'}</div></div>
+    <div class="kc" style="--ac:var(--blue)"><div class="kl">Savings rate</div><div class="kv ${savR>=m.alloc.savings?'pos':''}">${pct(savR)}</div><div class="ks">Target ${m.alloc.savings}%</div></div>
+  </div>`;
+  if(t.carry) h+=`<div class="card" style="margin-top:12px"><div class="carry"><span>Income</span><strong>${money(m.income)}</strong></div><div class="carry"><span>+ Carry-over from ${esc(keyLabel(m.carryover.from))}</span><strong>${money(t.carry)}</strong></div><div class="carry"><span>= Available to assign</span><strong>${money(t.available)}</strong></div><div class="carry"><span>− Assigned</span><strong>${money(t.assigned)}</strong></div><div class="carry" style="border:none"><span>= Unassigned</span><strong class="${unCls(u)}">${money(u)}</strong></div></div>`;
+  h+=`<div class="sec-title">Buckets vs target</div><div class="ag">`;
+  m.buckets.forEach(b=>{
+    const act=bucketTotal(b),tp=m.alloc[b.id]||0,tgt=r2(t.available*tp/100),d=r2(act-tgt);
+    const w=tgt>0?Math.min(act/tgt*100,100):act>0?100:0;
+    h+=`<button class="card" data-act="go" data-s="${esc(b.id)}" style="text-align:left;border-top:3px solid ${esc(b.color)}" aria-label="${esc(b.label)}: ${money(act)} of ${money(tgt)} target. Open.">
+      <div class="row" style="justify-content:space-between"><strong>${esc(b.label)}</strong><span class="tag" style="background:${esc(b.color)}22;color:${esc(b.color)}">${tp}% target</span></div>
+      <div class="kv" style="color:${esc(b.color)}">${money(act)}</div>
+      <div class="bar"><span style="width:${w}%;background:${esc(b.color)}"></span></div>
+      <div class="ks">Target ${money(tgt)} · ${Math.abs(d)<0.5?'<span class="pos">on target</span>':d>0?`<span class="neg">${money(d)} over</span>`:`<span class="warn">${money(-d)} under</span>`} · ${t.available>0?pct(act/t.available*100):'0%'} of income</div></button>`;
+  });
+  h+=`</div><div class="sec-title">Allocation framework</div><div class="card"><div class="presets" role="group" aria-label="Allocation presets">${PRESETS.map(p=>`<button class="btn sm" data-act="preset" data-p="${p.join(',')}" aria-pressed="${p[0]===m.alloc.needs&&p[1]===m.alloc.savings&&p[2]===m.alloc.wants}">${p.join(' · ')}</button>`).join('')}</div>
+    <div class="alloc">${['needs','savings','wants'].map(k=>`<div class="field" style="margin:0"><label for="al_${k}">${k[0].toUpperCase()+k.slice(1)} %</label><input id="al_${k}" type="number" min="0" max="100" step="1" value="${m.alloc[k]}" data-act="alloc" data-k="${k}"><span class="ks">${money(t.available*m.alloc[k]/100)} / mo</span></div>`).join('')}
+    <div class="${asum===100?'pos':'neg'}" style="font-weight:700" role="status">Total ${asum}% ${asum===100?'✓':'— must equal 100%'}</div></div></div>
+    <div class="sec-title">Partners</div><div class="card row"><div class="field" style="margin:0"><label for="pn1">Partner 1</label><input id="pn1" type="text" value="${esc(m.partners.p1)}" data-act="partner" data-k="p1"></div><div class="field" style="margin:0"><label for="pn2">Partner 2</label><input id="pn2" type="text" value="${esc(m.partners.p2)}" data-act="partner" data-k="p2"></div><span class="ks">${allItems(m).length} line items · ${m.buckets.reduce((s,b)=>s+b.groups.length,0)} categories</span></div>`;
+  return h;
+}
+const ownerName=(m,o)=>o==='p2'?m.partners.p2:o==='shared'?'Shared':m.partners.p1;
+function renderBucket(m,bid,t){
+  const b=m.buckets.find(x=>x.id===bid);const act=bucketTotal(b),tp=m.alloc[bid]||0,tgt=r2(t.available*tp/100),d=r2(tgt-act);
+  const dupIds=new Set(healthIssues(m).filter(x=>x.type==='dup').flatMap(x=>x.list.slice(1).map(y=>y.i.id)));
+  const moveOpts=gid=>m.buckets.flatMap(bb=>bb.groups.filter(gg=>gg.id!==gid).map(gg=>`<option value="${esc(bb.id+'|'+gg.id)}">${esc(bb.label.split(' ')[0])} › ${esc(gg.label)}</option>`)).join('');
+  let h=`<div class="kg"><div class="kc" style="--ac:${esc(b.color)}"><div class="kl">Assigned</div><div class="kv" style="color:${esc(b.color)}">${money(act)}</div></div>
+    <div class="kc"><div class="kl">Target (${tp}%)</div><div class="kv">${money(tgt)}</div></div>
+    <div class="kc" style="--ac:${d>=0?'var(--green)':'var(--red)'}"><div class="kl">${d>=0?'Room left in target':'Over target'}</div><div class="kv ${d>=0?'pos':'neg'}">${money(Math.abs(d))}</div></div>
+    <div class="kc" style="--ac:var(--gold)"><div class="kl">Month unassigned</div><div class="kv ${unCls(t.unassigned)}">${money(t.unassigned)}</div></div></div>
+    <div class="sec-title">Categories</div>`;
+  if(!b.groups.length) h+=`<div class="card empty">No categories yet. Add one below to start budgeting ${esc(b.label)}.</div>`;
+  b.groups.forEach((g,gi)=>{
+    const tot=r2(g.items.reduce((s,i)=>s+i.amt,0));
+    const by={p1:0,p2:0,shared:0};g.items.forEach(i=>by[i.owner]=r2(by[i.owner]+i.amt));
+    const col=S.collapsed.has(g.id),G=`data-b="${bid}" data-g="${esc(g.id)}"`;
+    h+=`<section class="grp${col?' collapsed':''}" aria-label="${esc(g.label)}"><div class="gh">
+      <button class="icon-btn" data-act="collapse" ${G} aria-expanded="${!col}" aria-label="${col?'Expand':'Collapse'} ${esc(g.label)}">${col?'▸':'▾'}</button>
+      <input class="glabel" type="text" value="${esc(g.label)}" aria-label="Category name" data-act="glabel" ${G}>
+      <span class="muted" style="font-size:12px">${g.items.length} item${g.items.length===1?'':'s'}</span>
+      <span class="gtot" style="color:${esc(b.color)}">${money(tot)}</span>
+      <button class="icon-btn" data-act="gmove" ${G} data-d="-1" ${gi===0?'disabled':''} aria-label="Move category up">↑</button>
+      <button class="icon-btn" data-act="gmove" ${G} data-d="1" ${gi===b.groups.length-1?'disabled':''} aria-label="Move category down">↓</button>
+      <button class="icon-btn del" data-act="gdel" ${G} aria-label="Delete category ${esc(g.label)}">✕</button></div>
+      <div class="gbody"><div class="gsub"><span>${esc(m.partners.p1)}: ${money(by.p1)}</span><span>${esc(m.partners.p2)}: ${money(by.p2)}</span><span>Shared: ${money(by.shared)}</span><span>${t.available>0?pct(tot/t.available*100):'0%'} of income</span></div>`;
+    if(!g.items.length) h+=`<div class="empty">No items in this category yet.</div>`;
+    else{
+      h+=`<table class="items"><thead><tr><th>Item</th><th>Owner</th><th>Paycheck</th><th class="num">Monthly</th><th class="num">Annual</th><th class="num">% inc.</th><th class="num"><span class="sr">Actions</span></th></tr></thead><tbody>`;
+      g.items.forEach((i,ii)=>{
+        const A=`${G} data-i="${esc(i.id)}"`;
+        const sd=i.pc==='split'?r2(i.pc1amt+i.pc2amt-i.amt):0,bad=Math.abs(sd)>0.004,dup=dupIds.has(i.id);
+        h+=`<tr class="${dup?'dup':''}">
+          <td class="c-name"><input type="text" value="${esc(i.label)}" aria-label="Item name" data-act="ilabel" ${A}>${dup?'<span class="tag" style="background:#fbbf2433;color:var(--amber)">possible duplicate</span>':''}</td>
+          <td><select aria-label="Owner of ${esc(i.label)}" data-act="iowner" ${A}>${['p1','p2','shared'].map(o=>`<option value="${o}"${i.owner===o?' selected':''}>${esc(ownerName(m,o))}</option>`).join('')}</select></td>
+          <td><div class="split${bad?' bad':''}"><select aria-label="Paycheck for ${esc(i.label)}" data-act="ipc" ${A}><option value="1"${i.pc===1?' selected':''}>PC #1</option><option value="2"${i.pc===2?' selected':''}>PC #2</option><option value="split"${i.pc==='split'?' selected':''}>Split</option></select>
+            ${i.pc==='split'?`<input type="number" step="0.01" min="0" value="${i.pc1amt}" aria-label="Paycheck 1 share of ${esc(i.label)}" data-act="isplit" data-n="1" ${A}><input type="number" step="0.01" min="0" value="${i.pc2amt}" aria-label="Paycheck 2 share of ${esc(i.label)}" data-act="isplit" data-n="2" ${A}>${bad?`<span class="split-msg" role="alert">PC1+PC2 is ${money(Math.abs(sd))} ${sd>0?'over':'short'} <button class="btn sm" data-act="fixsplit" ${A}>Fix</button></span>`:''}`:''}</div></td>
+          <td class="num"><input class="amt" type="number" step="0.01" min="0" value="${i.amt}" aria-label="Monthly amount for ${esc(i.label)}" data-act="iamt" ${A}></td>
+          <td class="num c-annual muted">${money(i.amt*12)}</td>
+          <td class="num c-pct muted">${t.available>0?(i.amt/t.available*100).toFixed(1)+'%':'—'}</td>
+          <td class="num"><select aria-label="Move ${esc(i.label)} to another category" title="Move to another category" data-act="imove" ${A} style="width:44px;padding:3px"><option value="">⇄</option>${moveOpts(g.id)}</select><button class="icon-btn" data-act="imv" data-d="-1" ${A} ${ii===0?'disabled':''} aria-label="Move ${esc(i.label)} up">↑</button><button class="icon-btn del" data-act="idel" ${A} aria-label="Delete ${esc(i.label)}">✕</button></td></tr>`;
+      });
+      h+=`</tbody></table>`;
+    }
+    h+=`<button class="addrow" data-act="iadd" ${G}>+ Add item to ${esc(g.label)}</button></div></section>`;
+  });
+  h+=`<button class="btn" data-act="gadd" data-b="${bid}" style="width:100%;border-style:dashed">+ Add category</button>`;
+  return h;
+}
+function pcItems(m,n){
+  const out=[];
+  m.buckets.forEach(b=>b.groups.forEach(g=>g.items.forEach(i=>{
+    if(i.pc==='split'){const a=n===1?i.pc1amt:i.pc2amt;if(a>0)out.push({i,b,amt:a,key:i.id+'@'+n,split:true});}
+    else if(i.pc===n) out.push({i,b,amt:i.amt,key:i.id});
+  })));
+  return out;
+}
+// checklist keys: plain item id (v5-compatible) for single-paycheck items; "<id>@1"/"<id>@2" for each half of a split item
+const isChecked=(m,x)=>!!m.pcChecked[x.key];
+function renderPaycheck(m,t){
+  let h='';
+  if(Math.abs(r2(m.paycheck1+m.paycheck2)-m.income)>0.004) h+=`<div class="banner red"><div class="grow">PC1 + PC2 (${money(m.paycheck1+m.paycheck2)}) doesn't equal monthly income (${money(m.income)}).</div><button class="btn sm" data-act="fixpcinc">Set income to ${money(m.paycheck1+m.paycheck2)}</button></div>`;
+  h+='<div class="pcg">';
+  [1,2].forEach(n=>{
+    const inc=n===1?m.paycheck1:m.paycheck2,items=pcItems(m,n);
+    const extra=n===1?t.carry:0,tot=r2(items.reduce((s,x)=>s+x.amt,0)),rem=r2(inc+extra-tot);
+    const done=items.filter(x=>isChecked(m,x)).length;
+    h+=`<section class="pcc" aria-label="Paycheck ${n}"><div class="pch"><strong>Paycheck #${n}</strong><input type="number" step="0.01" min="0" value="${inc}" data-act="pcinc" data-n="${n}" aria-label="Paycheck ${n} amount"></div>
+      <div class="pcbar"><span class="prog"><strong>${done}</strong> / ${items.length} budgeted${items.length&&done===items.length?' ✓':''}</span>
+      <button class="btn sm" data-act="pcall" data-n="${n}" data-v="1">✓ Check all</button><button class="btn sm" data-act="pcall" data-n="${n}" data-v="0">○ Uncheck all</button></div><div class="pcitems">`;
+    if(!items.length) h+=`<div class="empty">No items on this paycheck yet. Set an item's Paycheck to PC #${n} on a bucket page.</div>`;
+    items.forEach(x=>{const c=isChecked(m,x);h+=`<label class="pcrow${c?' done':''}"><input type="checkbox" ${c?'checked':''} data-act="pccheck" data-k="${esc(x.key)}"><span class="n">${esc(x.i.label)}${x.split?' <span class="muted">(split)</span>':''}</span><span class="tag" style="background:${esc(x.b.color)}22;color:${esc(x.b.color)}">${esc(x.b.label.split('/')[0].trim())}</span><span class="a">${money(x.amt)}</span></label>`;});
+    h+=`</div><div class="pcf"><div><span>Paycheck</span><span>${money(inc)}</span></div>${extra?`<div><span>+ Carry-over</span><span>${money(extra)}</span></div>`:''}<div><span>Assigned</span><span>(${money(tot)})</span></div><div class="rem"><span>${rem<-0.004?'Over':'Unassigned'}</span><span class="${unCls(rem)}">${money(rem)}</span></div></div></section>`;
+  });
+  return h+'</div>';
+}
+function renderHealth(m,t){
+  const all=healthIssues(m),iss=all.filter(x=>x.type!=='samename'),same=all.filter(x=>x.type==='samename');let h='';
+  if(!iss.length) h+=`<div class="card empty">✓ No problems found in ${esc(keyLabel(S.cur))}.</div>`;
+  else{
+    h+=`<div class="card"><ul class="health">`;
+    iss.forEach(x=>{
+      if(x.type==='dup') h+=`<li><strong class="warn">Possible duplicate:</strong> “${esc(x.list[0].i.label)}” appears ${x.list.length}× in ${esc(x.list[0].b.label.split('/')[0].trim())} › ${esc(x.list[0].g.label)} — ${x.list.map(y=>`<span class="row" style="display:inline-flex;margin:2px 8px 2px 0">${money(y.i.amt)} · PC${y.i.pc==='split'?'1+2':y.i.pc} · ${esc(ownerName(m,y.i.owner))} <button class="btn sm danger" data-act="idel" data-b="${esc(y.b.id)}" data-g="${esc(y.g.id)}" data-i="${esc(y.i.id)}">Remove this one</button></span>`).join('')}</li>`;
+      if(x.type==='split') h+=`<li><strong class="neg">Split mismatch:</strong> ${esc(x.x.i.label)} — PC1 ${money(x.x.i.pc1amt)} + PC2 ${money(x.x.i.pc2amt)} ≠ ${money(x.x.i.amt)} <button class="btn sm" data-act="fixsplit" data-b="${esc(x.x.b.id)}" data-g="${esc(x.x.g.id)}" data-i="${esc(x.x.i.id)}">Put the difference on PC2</button></li>`;
+      if(x.type==='pcinc') h+=`<li><strong class="neg">Paychecks ≠ income:</strong> ${money(m.paycheck1)} + ${money(m.paycheck2)} vs ${money(m.income)} <button class="btn sm" data-act="fixpcinc">Set income to paycheck sum</button></li>`;
+      if(x.type==='alloc') h+=`<li><strong class="neg">Allocation totals ${x.a}%</strong> (should be 100%). <button class="btn sm" data-act="go" data-s="overview">Fix on Overview</button></li>`;
+    });
+    h+='</ul></div>';
+  }
+  if(same.length) h+=`<div class="sec-title">Same name for both partners (${same.length}) — fine if intentional</div><div class="card"><p class="muted" style="margin-bottom:6px">These items share a name but belong to different owners (e.g. each partner's own Gasoline). They are counted separately in totals. Remove one only if it was entered twice by mistake.</p><ul class="health">${same.map(x=>`<li>“${esc(x.list[0].i.label)}” in ${esc(x.list[0].g.label)} — ${x.list.map(y=>`<span class="row" style="display:inline-flex;margin:2px 8px 2px 0">${esc(ownerName(m,y.i.owner))}: ${money(y.i.amt)} · PC${y.i.pc==='split'?'1+2':y.i.pc} <button class="btn sm" data-act="idel" data-b="${esc(y.b.id)}" data-g="${esc(y.g.id)}" data-i="${esc(y.i.id)}">Remove</button></span>`).join('')}</li>`).join('')}</ul></div>`;
+  h+=`<div class="sec-title">Totals check — ${esc(keyLabel(S.cur))}</div><div class="card"><div class="carry"><span>Income${t.carry?' + carry-over':''}</span><strong>${money(t.available)}</strong></div><div class="carry"><span>Assigned to PC1</span><strong>${money(t.pc1)}</strong></div><div class="carry"><span>Assigned to PC2</span><strong>${money(t.pc2)}</strong></div><div class="carry"><span>Total assigned</span><strong>${money(t.assigned)}</strong></div><div class="carry" style="border:none"><span>Unassigned</span><strong class="${unCls(t.unassigned)}">${money(t.unassigned)}</strong></div></div>`;
+  const log=S.data.importLog;
+  if(log&&log.fixes&&log.fixes.length) h+=`<div class="sec-title">Automatic repairs made at import (${esc(new Date(log.at).toLocaleString())})</div><div class="card"><ul class="health">${log.fixes.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`;
+  return h;
+}
+// ═══ ACTIONS (event delegation; data is never interpolated into JS code) ═══
+const fG=(m,b,g)=>m.buckets.find(x=>x.id===b)?.groups.find(x=>x.id===g);
+const fI=(m,b,g,i)=>fG(m,b,g)?.items.find(x=>x.id===i);
+function changed(){rerenderKeepFocus();schedSave();}
+function rerenderKeepFocus(){
+  const a=document.activeElement,d=a&&a.dataset;
+  let sel=null;
+  if(d&&d.act&&$('content').contains(a)){sel=`[data-act="${d.act}"]`;['i','g','n','k','s'].forEach(k=>{if(d[k]!==undefined)sel+=`[data-${k}="${CSS.escape(d[k])}"]`;});}
+  const y=window.scrollY;render();window.scrollTo(0,y);
+  if(sel){const el=document.querySelector(sel);if(el)el.focus({preventScroll:true});}
+}
+function go(s){S.screen=s;render();window.scrollTo(0,0);$('content').focus({preventScroll:true});}
+function openMonth(k){
+  S.cur=k;
+  if(!S.data.months[k]){const prev=prevExisting(S.data.months,k);if(prev){rolloverMonth(S.data.months,k,prev);toast('Created '+keyLabel(k)+' from '+keyLabel(prev),'ok');schedSave();}}
+  render();
+}
+function changeMonth(d){const p=parseKey(S.cur);const dt=new Date(p.y,p.m+d,1);openMonth(mkey(dt.getFullYear(),dt.getMonth()));}
+function clearChecksFor(m,id){delete m.pcChecked[id];delete m.pcChecked[id+'@1'];delete m.pcChecked[id+'@2'];}
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-act]');if(!el||el.tagName==='SELECT'||el.tagName==='INPUT')return;
+  const a=el.dataset.act,d=el.dataset;const m=S.data&&S.cur?M():null;
+  switch(a){
+    case 'tab':showTab(d.tab);break;
+    case 'pickUser':pickUser(d.u);break;
+    case 'go':go(d.s);break;
+    case 'month':changeMonth(+d.d);break;
+    case 'jump':S.cur=d.k;render();break;
+    case 'createFrom':if(!S.data.months[S.cur]){rolloverMonth(S.data.months,S.cur,d.k);changed();toast('Created '+keyLabel(S.cur)+' from '+keyLabel(d.k),'ok');}break;
+    case 'createBlank':if(!S.data.months[S.cur]){S.data.months[S.cur]=freshMonth();changed();}break;
+    case 'carry':if(m&&m.carryover){m.carryover.decided=true;m.carryover.applied=d.v==='1';changed();}break;
+    case 'seenRoll':m.rolloverSeen=true;changed();break;
+    case 'preset':{const [n,s,w]=d.p.split(',').map(Number);m.alloc={needs:n,savings:s,wants:w};changed();toast('Framework set to '+n+' · '+s+' · '+w,'ok');break;}
+    case 'collapse':S.collapsed.has(d.g)?S.collapsed.delete(d.g):S.collapsed.add(d.g);rerenderKeepFocus();break;
+    case 'gmove':{const b=m.buckets.find(x=>x.id===d.b);const ix=b.groups.findIndex(g=>g.id===d.g),to=ix+(+d.d);if(to<0||to>=b.groups.length)break;[b.groups[ix],b.groups[to]]=[b.groups[to],b.groups[ix]];changed();break;}
+    case 'gdel':{const b=m.buckets.find(x=>x.id===d.b);const g=fG(m,d.b,d.g);if(!g||!confirm(g.items.length?`Delete “${g.label}” and its ${g.items.length} item(s) from ${keyLabel(S.cur)}?`:`Delete “${g.label}”?`))break;g.items.forEach(i=>clearChecksFor(m,i.id));b.groups=b.groups.filter(x=>x.id!==d.g);changed();break;}
+    case 'gadd':{const id=uid();m.buckets.find(x=>x.id===d.b).groups.push({id,label:'New category',items:[]});changed();const i=document.querySelector(`[data-act="glabel"][data-g="${id}"]`);if(i){i.focus();i.select();}break;}
+    case 'iadd':{const id=uid();fG(m,d.b,d.g).items.push({id,label:'New item',amt:0,pc:1,owner:'p1'});S.collapsed.delete(d.g);changed();const i=document.querySelector(`[data-act="ilabel"][data-i="${id}"]`);if(i){i.focus();i.select();}break;}
+    case 'idel':{const g=fG(m,d.b,d.g);const it=g&&g.items.find(x=>x.id===d.i);if(!it)break;if(!confirm(`Delete “${it.label}” (${money(it.amt)}) from ${keyLabel(S.cur)}?`))break;g.items=g.items.filter(x=>x.id!==d.i);clearChecksFor(m,d.i);changed();toast('Removed '+it.label);break;}
+    case 'imv':{const g=fG(m,d.b,d.g);const ix=g.items.findIndex(x=>x.id===d.i),to=ix+(+d.d);if(to<0)break;[g.items[ix],g.items[to]]=[g.items[to],g.items[ix]];changed();break;}
+    case 'fixsplit':{const i=fI(m,d.b,d.g,d.i);i.pc1amt=Math.min(i.pc1amt,i.amt);i.pc2amt=r2(i.amt-i.pc1amt);changed();break;}
+    case 'fixpcinc':m.income=r2(m.paycheck1+m.paycheck2);changed();break;
+    case 'pcall':pcItems(m,+d.n).forEach(x=>{if(d.v==='1')m.pcChecked[x.key]=true;else delete m.pcChecked[x.key];});changed();break;
+    case 'lock':lock();break;
+    case 'menu':$('menuDlg').showModal();break;
+    case 'closeDlg':el.closest('dialog').close();break;
+    case 'grant':try{if((await S.rec.handle.requestPermission({mode:'readwrite'}))==='granted')await saveNow();}catch(err){toast(err.message,'bad');}break;
+    case 'exportPlain':{if(!confirm('This backup is NOT encrypted — anyone who opens the file can read your budget. Store it somewhere safe. Continue?'))break;
+      const out=clone(S.data);out.exportedAt=new Date().toISOString();
+      const dn=(S.rec.displayName||'').split(' ');
+      out.accounts=[{id:S.rec.username,firstName:dn[0]||S.rec.username,lastName:dn.slice(1).join(' '),initials:initials(S.rec.displayName)}];
+      out.budgets={[S.rec.username]:out.months}; // v5-compatible view of the same months
+      download(S.rec.username+'-budget-backup-PLAIN-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(out,null,2),'application/json');toast('Unencrypted backup downloaded','ok');break;}
+    case 'exportEnc':await saveNow();download(fileNameFor(S.rec.username),S.rec.cache,'application/json');S.dirtyLocal=false;toast('Encrypted data file downloaded','ok');break;
+    case 'relink':try{const h=await pickSaveHandle(S.rec.username);S.rec.handle=h;S.rec.fileName=h.name;$('sbFile').textContent=h.name;await saveNow();toast('Now saving to '+h.name,'ok');}catch(err){if(err.name!=='AbortError')toast(err.message,'bad');}break;
+    case 'csv':doCSV(m);break;
+    case 'ynab':ynabGuide(m);break;
+    case 'clearChecks':if(m&&confirm('Uncheck every paycheck checklist item for '+keyLabel(S.cur)+'?')){m.pcChecked={};changed();}break;
+    case 'chpin':$('menuDlg').close();$('pinForm').reset();$('pinErr').textContent='';$('pinDlg').showModal();break;
+    case 'forget':{if(!confirm('Remove @'+S.rec.username+' from this browser?\n\nThe data FILE on disk is NOT deleted — you can re-open it later via "Import / open file". Make sure you have that file or a backup first.'))break;
+      if(prompt('Type the username to confirm')!==S.rec.username)break;
+      const u=S.rec.username;await saveNow();S.key=null;S.data=null;S.rec=null;clearTimeout(S.lockTimer);await userDel(u);$('menuDlg').close();$('app').classList.add('hidden');$('login').classList.remove('hidden');selUser=null;await renderUsers();showTab('sign');break;}
+  }
+});
+document.addEventListener('change',e=>{
+  const el=e.target,d=el.dataset||{},a=d.act;if(!a||!S.data||!S.cur)return;
+  const m=M();if(!m)return;
+  switch(a){
+    case 'income':{const v=r2(num(el.value));if(v<0){el.value=m.income;return;}m.income=v;m.paycheck1=r2(v/2);m.paycheck2=r2(v-m.paycheck1);changed();break;}
+    case 'pcinc':{const v=Math.max(0,r2(num(el.value)));if(d.n==='1')m.paycheck1=v;else m.paycheck2=v;m.income=r2(m.paycheck1+m.paycheck2);changed();break;}
+    case 'alloc':m.alloc[d.k]=Math.max(0,Math.min(100,Math.round(num(el.value))));changed();break;
+    case 'partner':m.partners[d.k]=el.value.trim()||m.partners[d.k];changed();break;
+    case 'glabel':{const g=fG(m,d.b,d.g);g.label=el.value.trim()||g.label;changed();break;}
+    case 'ilabel':{const i=fI(m,d.b,d.g,d.i);i.label=el.value.trim()||i.label;changed();break;}
+    case 'iowner':fI(m,d.b,d.g,d.i).owner=el.value;changed();break;
+    case 'ipc':{const i=fI(m,d.b,d.g,d.i);clearChecksFor(m,i.id);
+      if(el.value==='split'){i.pc='split';i.pc1amt=r2(i.amt/2);i.pc2amt=r2(i.amt-i.pc1amt);}else{i.pc=+el.value;delete i.pc1amt;delete i.pc2amt;}changed();break;}
+    case 'iamt':{const i=fI(m,d.b,d.g,d.i);const v=r2(num(el.value));if(v<0){el.value=i.amt;toast('Amount cannot be negative','bad');return;}
+      if(i.pc==='split'){const ratio=i.amt>0?i.pc1amt/i.amt:.5;i.pc1amt=r2(v*ratio);i.pc2amt=r2(v-i.pc1amt);} // keep split balanced
+      i.amt=v;changed();break;}
+    case 'isplit':{const i=fI(m,d.b,d.g,d.i);const v=Math.min(Math.max(0,r2(num(el.value))),i.amt); // editing one half sets the other so PC1+PC2 = monthly
+      if(d.n==='1'){i.pc1amt=v;i.pc2amt=r2(i.amt-v);}else{i.pc2amt=v;i.pc1amt=r2(i.amt-v);}changed();break;}
+    case 'imove':{if(!el.value)return;const [nb,ng]=el.value.split('|');const src=fG(m,d.b,d.g),dst=fG(m,nb,ng);if(!src||!dst)return;const ix=src.items.findIndex(x=>x.id===d.i);const [it]=src.items.splice(ix,1);dst.items.push(it);changed();toast('Moved '+it.label+' to '+dst.label,'ok');break;}
+    case 'pccheck':if(el.checked)m.pcChecked[d.k]=true;else delete m.pcChecked[d.k];changed();break;
+  }
+});
+$('autoLockSel').addEventListener('change',e=>{if(!S.rec)return;S.rec.autoLock=+e.target.value;userPut(S.rec);armAutoLock();toast(+e.target.value?'Auto-lock after '+e.target.value+' min of inactivity':'Auto-lock off');});
+$('iAcc').addEventListener('change',fillImportDefaults);
+$('iFile').addEventListener('change',onImportFile);
+$('signForm').addEventListener('submit',doSignIn);
+$('createForm').addEventListener('submit',doCreate);
+$('importForm').addEventListener('submit',doImport);
+$('pinForm').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('pinErr');err.textContent='';
+  const o=$('pOld').value.trim(),n=$('pNew').value.trim();
+  if(!validPin(n)) return err.textContent='New passcode must be 4–8 digits.';
+  if(n!==$('pNew2').value.trim()) return err.textContent='New passcodes do not match.';
+  const chk=await deriveAll(o,S.rec.salt,S.rec.iter);if(!safeEq(chk.verifier,S.rec.verifier)) return err.textContent='Current passcode is wrong.';
+  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));const nk=await deriveAll(n,salt,PBKDF2_ITER);
+  Object.assign(S.rec,{salt,iter:PBKDF2_ITER,verifier:nk.verifier});S.key=nk.key;await saveNow();$('pinDlg').close();toast('Passcode changed — data re-encrypted','ok');
+});
+document.addEventListener('keydown',e=>{if(S.key&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='l'){e.preventDefault();lock();}});
+document.querySelectorAll('input.pin').forEach(i=>i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'').slice(0,8);}));
+window.addEventListener('beforeunload',e=>{if(S.key&&S.saveTimer){saveNow();e.preventDefault();e.returnValue='';}});
+
+// ═══ EXPORTS ═══
+function doCSV(m){
+  if(!m)return;const t=monthTotals(m);
+  const rows=[['Bucket','Category','Item','Owner','Paycheck','PC1','PC2','Monthly','Annual','% of available']];
+  allItems(m).forEach(({b,g,i})=>{const p1=i.pc==='split'?i.pc1amt:i.pc===1?i.amt:0,p2=i.pc==='split'?i.pc2amt:i.pc===2?i.amt:0;
+    rows.push([b.label,g.label,i.label,ownerName(m,i.owner),i.pc==='split'?'Split':'PC #'+i.pc,p1.toFixed(2),p2.toFixed(2),i.amt.toFixed(2),(i.amt*12).toFixed(2),t.available>0?(i.amt/t.available*100).toFixed(2)+'%':'']);});
+  rows.push([],['','','Income','','','','',m.income.toFixed(2)],['','','Carry-over','','','','',t.carry.toFixed(2)],['','','Assigned','','','','',t.assigned.toFixed(2)],['','','Unassigned','','','','',t.unassigned.toFixed(2)]);
+  const csv=rows.map(r=>r.map(c=>{let s=String(c);if(/^[=+\-@]/.test(s)&&isNaN(+s))s="'"+s;return `"${s.replace(/"/g,'""')}"`;}).join(',')).join('\r\n');
+  download('Budget_'+keyLabel(S.cur).replace(' ','_')+'.csv','\ufeff'+csv,'text/csv');toast('CSV exported','ok');
+}
+function ynabGuide(m){
+  if(!m)return;const t=monthTotals(m);const p1=m.partners.p1,p2=m.partners.p2;
+  const BILL=['rent','loan','payment','insurance','internet','phone','spotify','hulu','apple','icloud','notion','zoom','canva','claude','youtube','ynab','stash','fitness','subscription','power','tags','premium'];
+  const gt=l=>BILL.some(k=>l.toLowerCase().includes(k))?'Monthly Bill':'Spending Goal';
+  let rows='',n=0;
+  m.buckets.forEach(b=>{rows+=`<tr><td colspan="4" style="background:${esc(b.color)}22;font-weight:800;border-top:2px solid ${esc(b.color)};padding:8px 12px;text-transform:uppercase;letter-spacing:1px">${esc(b.label)} · ${money(bucketTotal(b))}/mo</td></tr>`;
+    b.groups.forEach(g=>{rows+=`<tr style="background:#f6f6f6"><td colspan="2" style="padding:6px 12px 6px 22px;font-weight:700">📁 [${esc(b.id[0].toUpperCase())}] ${esc(g.label)}</td><td style="text-align:right;font-weight:700;padding:6px 10px">${money(g.items.reduce((s,i)=>s+i.amt,0))}</td><td></td></tr>`;
+      g.items.forEach(i=>{n++;const ty=gt(i.label);rows+=`<tr><td style="padding:4px 6px 4px 34px;width:28px"><input type="checkbox" aria-label="Created ${esc(i.label)}"></td><td>${esc(i.label)} <small style="color:#777">${esc(ownerName(m,i.owner))} · ${i.pc==='split'?'PC1 '+money(i.pc1amt)+' / PC2 '+money(i.pc2amt):'PC'+i.pc}</small></td><td style="text-align:right;padding:4px 10px">${money(i.amt)}</td><td style="text-align:center"><span style="font-size:10px;padding:2px 7px;border-radius:9px;background:${ty==='Monthly Bill'?'#dbeafe;color:#1d4ed8':'#dcfce7;color:#15803d'}">${ty}</span></td></tr>`;});});});
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>YNAB Setup Guide — ${esc(keyLabel(S.cur))}</title><style>body{font-family:'Segoe UI',system-ui,sans-serif;color:#111;max-width:860px;margin:0 auto;padding:36px 40px;font-size:13px;line-height:1.55}h1{font-size:28px}h2{font-size:15px;border-bottom:2px solid #111;padding-bottom:6px;margin:26px 0 10px}table{width:100%;border-collapse:collapse}td,th{padding:5px 8px}.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.k div{border:1px solid #ddd;border-radius:8px;padding:10px}.k b{display:block;font-size:19px}.tip{background:#fffbeb;border-left:3px solid #f59e0b;padding:9px 12px;margin:10px 0}.pb{position:fixed;top:14px;right:14px;padding:9px 18px}@media print{.pb{display:none}}</style></head><body>
+  <button class="pb" onclick="print()">🖨 Print / Save PDF</button><h1>YNAB Setup Guide</h1><div style="color:#666">${esc(p1)} &amp; ${esc(p2)} household · ${esc(keyLabel(S.cur))} · ${n} categories</div>
+  <div class="k"><div>Income<b>${money(m.income)}</b></div><div>Assigned<b>${money(t.assigned)}</b></div><div>Unassigned<b>${money(t.unassigned)}</b></div><div>Carry-over<b>${money(t.carry)}</b></div></div>
+  <h2>1 · Income</h2><table border="1" style="border-color:#ddd"><tr><th>Paycheck</th><th>Amount</th><th>Items</th></tr><tr><td>Paycheck 1</td><td>${money(m.paycheck1)}</td><td>${money(t.pc1)}</td></tr><tr><td>Paycheck 2</td><td>${money(m.paycheck2)}</td><td>${money(t.pc2)}</td></tr><tr><td><b>Total</b></td><td><b>${money(m.income)}</b></td><td><b>${money(t.assigned)}</b></td></tr></table>
+  <div class="tip">Add each paycheck as an inflow when it lands, then assign until “Ready to Assign” reads $0.00.${t.unassigned>0.004?' This plan leaves <b>'+money(t.unassigned)+'</b> unassigned — decide where it goes.':''}</div>
+  <h2>2 · Category groups &amp; categories</h2><p>Create each 📁 as a Category Group (prefix [N]/[S]/[W] keeps Needs/Savings/Wants sorted), then each row as a Category with the monthly target shown.</p><table><thead><tr style="background:#111;color:#fff"><th></th><th style="text-align:left">Name</th><th style="text-align:right">Monthly target</th><th>Goal type</th></tr></thead><tbody>${rows}</tbody></table>
+  <h2>3 · Goals</h2><p><b>Monthly Bill</b> for fixed charges (rent, loans, subscriptions); <b>Spending Goal</b> for variable spending (gas, groceries, dining). Use a <b>Savings Balance</b> goal for aggressive debt payoff.</p>
+  <h2>4 · Connect accounts</h2><p>Accounts → Add Account for each checking, savings and credit card (both partners) so shared spending is visible in one budget.</p>
+  <h2>5 · Monthly workflow</h2><ol style="margin-left:20px"><li>Start of month: open the dashboard — the new month is created from last month automatically.</li><li>Update any changed targets in YNAB.</li><li>As paychecks arrive, tick items off in the Paycheck view while assigning in YNAB.</li><li>End of month: compare YNAB “Spent” to these targets and adjust.</li></ol>
+  <p style="color:#999;margin-top:30px;text-align:center">Generated ${esc(new Date().toLocaleString())} · Budget Dashboard v6</p></body></html>`;
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  const w=window.open(url,'_blank');if(!w){download('YNAB_Guide_'+keyLabel(S.cur).replace(' ','_')+'.html',html,'text/html');toast('Pop-up blocked — guide downloaded instead');}
+  setTimeout(()=>URL.revokeObjectURL(url),120000);
+}
+let tT;function toast(msg,cls=''){const t=$('toast');t.textContent=msg;t.className='toast show '+cls;clearTimeout(tT);tT=setTimeout(()=>t.className='toast',3200);}
+
+// ═══ START ═══
+(async function start(){
+  if(!FSA){document.querySelectorAll('.fsa-only').forEach(e=>e.classList.add('hidden'));document.querySelectorAll('.nofsa-only').forEach(e=>e.classList.remove('hidden'));}
+  if(!window.crypto||!crypto.subtle||!window.indexedDB){document.querySelector('.lbody').innerHTML='<div class="err">This browser lacks Web Crypto or IndexedDB. Please open this file in a current Chrome or Edge.</div>';return;}
+  try{const list=await renderUsers();if(!list.length)showTab('import');}
+  catch(e){document.querySelector('.lbody').insertAdjacentHTML('afterbegin','<div class="err">Browser storage unavailable: '+esc(e.message)+'</div>');}
+})();
+// Test hook: pure functions only (no keys, no data access).
+window.__budgetTest={normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
+</script>
+</body></html>

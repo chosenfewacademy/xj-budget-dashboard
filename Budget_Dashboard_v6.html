@@ -345,6 +345,8 @@ body.dnd-on,body.dnd-on *{cursor:grabbing!important;user-select:none}
     <button class="btn fsa-only" data-act="relink">📁 Save data file to a new location…</button>
     <button class="btn" data-act="csv">⬇ Export month as CSV</button>
     <button class="btn" data-act="ynab">🖨 YNAB setup guide (this month)</button>
+    <button class="btn" data-act="ynabpdf">⬇ Download YNAB paycheck breakdown (PDF)</button>
+    <button class="btn" data-act="ynabcsv">⬇ Download YNAB paycheck breakdown (CSV)</button>
     <button class="btn" data-act="clearChecks">○ Clear paycheck checklists (this month)</button>
     <button class="btn" data-act="chpin">🔑 Change passcode…</button>
     <div class="field" style="margin:6px 0 0"><label for="autoLockSel">Auto-lock after inactivity</label>
@@ -1001,7 +1003,7 @@ function renderPaycheck(m,t){
       </div>`;});
     h+=`</div><div class="pcf"><div><span>Paycheck</span><span>${money(inc)}</span></div>${extra?`<div><span>+ Carry-over</span><span>${money(extra)}</span></div>`:''}<div><span>Assigned</span><span>(${money(tot)})</span></div><div class="rem"><span>${rem<-0.004?'Over':'Unassigned'}</span><span class="${unCls(rem)}">${money(rem)}</span></div></div></section>`;
   });
-  return h+'</div><p class="muted" style="font-size:12px;margin-top:10px">⇄ moves a bill to the other paycheck · ÷ splits it across both (edit each half here or on its bucket page) · drag ⠿ between paychecks · changes apply to the bill everywhere in this month.</p>';
+  return h+'</div>'+ynabExportBar('paycheck')+'<p class="muted" style="font-size:12px;margin-top:10px">⇄ moves a bill to the other paycheck · ÷ splits it across both (edit each half here or on its bucket page) · drag ⠿ between paychecks · changes apply to the bill everywhere in this month.</p>';
 }
 function renderHealth(m,t){
   const all=healthIssues(m),iss=all.filter(x=>x.type!=='samename'),same=all.filter(x=>x.type==='samename');let h='';
@@ -1086,6 +1088,8 @@ document.addEventListener('click',async e=>{
     case 'relink':try{const h=await pickSaveHandle(S.rec.username);S.rec.handle=h;S.rec.fileName=h.name;$('sbFile').textContent=h.name;await saveNow();toast('Now saving to '+h.name,'ok');}catch(err){if(err.name!=='AbortError')toast(err.message,'bad');}break;
     case 'csv':doCSV(m);break;
     case 'ynab':ynabGuide(m);break;
+    case 'ynabpdf':exportYnabPDF(m);break;
+    case 'ynabcsv':exportYnabCSV(m);break;
     case 'clearChecks':if(m&&confirm('Uncheck every paycheck checklist item for '+keyLabel(S.cur)+'?')){m.pcChecked={};changed();}break;
     case 'chpin':$('menuDlg').close();$('pinForm').reset();$('pinErr').textContent='';$('pinDlg').showModal();break;
     case 'forget':{if(!confirm('Remove @'+S.rec.username+' from this browser?\n\nThe data FILE on disk is NOT deleted — you can re-open it later via "Import / open file". Make sure you have that file or a backup first.'))break;
@@ -1133,6 +1137,269 @@ document.addEventListener('keydown',e=>{if(S.key&&(e.ctrlKey||e.metaKey)&&e.key.
 document.querySelectorAll('input.pin').forEach(i=>i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'').slice(0,8);}));
 window.addEventListener('beforeunload',e=>{if(S.key&&S.saveTimer){saveNow();e.preventDefault();e.returnValue='';}});
 
+
+// ═══ YNAB PAYCHECK BREAKDOWN EXPORT (v6.3): real PDF + CSV, generated locally, no libraries ═══
+// Category group names use the same "[N]/[S]/[W] Group" naming as the YNAB setup guide.
+function ynabBreakdown(m,key){
+  const t=monthTotals(m),L=pcLoads(m);
+  const pk=parseKey(key),ym=pk.y+'-'+String(pk.m+1).padStart(2,'0');
+  const pcs=[1,2].map(n=>({n,amount:n===1?r2(m.paycheck1):r2(m.paycheck2),carry:n===1?t.carry:0,groups:[],rows:[]}));
+  m.buckets.forEach(b=>b.groups.forEach(g=>{
+    const glabel='['+String(b.id||'?')[0].toUpperCase()+'] '+g.label;
+    [1,2].forEach(n=>{
+      const rows=[];
+      g.items.forEach(i=>{
+        const split=i.pc==='split';
+        if(!split&&(i.pc===2?2:1)!==n)return;
+        const amt=r2(split?(n===1?i.pc1amt:i.pc2amt):i.amt);
+        rows.push({paycheck:n,group:glabel,bucket:b.label,category:i.label,owner:ownerName(m,i.owner),amount:amt,split,monthly:r2(i.amt),id:i.id});
+      });
+      // same category name twice in one group → flag it, so the reader can tell the rows apart by owner
+      const cnt={};g.items.forEach(i=>{const k=i.label.trim().toLowerCase();cnt[k]=(cnt[k]||0)+1;}); // across both paychecks
+      rows.forEach(r=>{r.dupName=cnt[r.category.trim().toLowerCase()]>1;});
+      if(rows.length){const P=pcs[n-1];P.groups.push({label:glabel,bucket:b.label,rows,subtotal:r2(rows.reduce((s,r)=>s+r.amount,0))});P.rows.push(...rows);}
+    });
+  }));
+  pcs.forEach(P=>{
+    P.assigned=r2(P.rows.reduce((s,r)=>s+r.amount,0));
+    P.available=r2(P.amount+P.carry);
+    P.left=r2(P.available-P.assigned);
+  });
+  const appAssigned=r2(pcs[0].assigned+pcs[1].assigned);
+  return {key,ym,month:keyLabel(key),p1:m.partners.p1,p2:m.partners.p2,income:r2(m.income),carry:t.carry,
+    carryFrom:t.carry?keyLabel(m.carryover.from):'',unassigned:t.unassigned,assigned:t.assigned,
+    reconciled:Math.abs(appAssigned-t.assigned)<0.005,pcs};
+}
+const bd2=x=>(x<0?'-':'')+Math.abs(x).toFixed(2);
+const bdMoney=x=>(x<0?'-$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function ynabInstructions(B){
+  const lines=[
+    'INSTRUCTIONS FOR THE AI ASSISTANT (e.g. ChatGPT connected to YNAB)',
+    '1. When Paycheck 1 arrives in YNAB as Ready to Assign, assign these exact amounts to these categories: use ONLY the "PAYCHECK 1" section (or rows with paycheck=1).',
+    '2. When Paycheck 2 arrives in YNAB as Ready to Assign, do the same using ONLY the "PAYCHECK 2" section (or rows with paycheck=2).',
+    '3. Category names match YNAB exactly (they are the budget category names, prefixed by their Category Group). Find each category inside the Category Group named in the same row. Do not rename, create or merge categories unless the user asks.',
+    '4. Amounts are amounts to ASSIGN (add to what the category already has) from that paycheck. They are not monthly targets. A bill split across both paychecks appears in both sections, with only that paycheck\'s half.',
+    '5. Do not assign more than the paycheck amount. Assigned + left = paycheck amount'+(B.carry?' + carry-over (Paycheck 1)':'')+'.',
+    '6. If two rows in the same group share a category name, they belong to different owners (see Owner) and may be separate YNAB categories. If YNAB has only one category with that name, ask the user before combining them.',
+    '7. Leave any amount shown as "Left" or "Unassigned" in Ready to Assign unless the user says where it should go. Never assign a negative amount; if a paycheck is OVER, stop and tell the user.'
+  ];
+  return lines;
+}
+// CSV: one row per (paycheck, category). Quoted fields, UTF-8 BOM.
+function ynabBreakdownCSV(B){
+  const q=c=>{let s=String(c??'');if(/^[=+\-@]/.test(s)&&isNaN(+s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+  const rows=[['row_type','month','paycheck','category_group','category','owner','amount_to_assign','split_bill','monthly_amount','note']];
+  B.pcs.forEach(P=>{
+    P.groups.forEach(G=>{
+      G.rows.forEach(r=>rows.push(['assign',B.ym,r.paycheck,r.group,r.category,r.owner,bd2(r.amount),r.split?'yes':'no',bd2(r.monthly),
+        (r.split?'split bill: this paycheck\'s half of '+bd2(r.monthly):'')+(r.dupName?(r.split?'; ':'')+'same category name appears more than once in this group; check Owner':'').trim()]));
+      rows.push(['group_subtotal',B.ym,P.n,G.label,'','',bd2(G.subtotal),'','','']);
+    });
+    rows.push(['paycheck_amount',B.ym,P.n,'','','',bd2(P.amount),'','','Paycheck '+P.n+' amount']);
+    if(P.carry)rows.push(['carry_over',B.ym,P.n,'','','',bd2(P.carry),'','','Carry-over from '+B.carryFrom+' (counted toward Paycheck 1)']);
+    rows.push(['paycheck_assigned',B.ym,P.n,'','','',bd2(P.assigned),'','','Total assigned from Paycheck '+P.n]);
+    rows.push([P.left<-0.004?'paycheck_over':'paycheck_left',B.ym,P.n,'','','',bd2(P.left<-0.004?-P.left:P.left),'','',P.left<-0.004?'Paycheck '+P.n+' is OVER-assigned':'Left on Paycheck '+P.n+' after assigning']);
+  });
+  rows.push(['month_income',B.ym,'','','','',bd2(B.income),'','','']);
+  if(B.carry)rows.push(['month_carry_over',B.ym,'','','','',bd2(B.carry),'','','Carried over from '+B.carryFrom]);
+  rows.push(['month_assigned',B.ym,'','','','',bd2(B.assigned),'','','']);
+  rows.push([B.unassigned<-0.004?'month_over_assigned':'month_unassigned',B.ym,'','','','',bd2(B.unassigned<-0.004?-B.unassigned:B.unassigned),'','','Money not assigned to any category this month']);
+  return '\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';
+}
+// Plain CSV-style lines for the PDF appendix (same assign rows).
+function ynabAppendixLines(B){
+  const q=c=>{const s=String(c??'');return /[",]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  const out=['paycheck,category_group,category,owner,amount_to_assign,split_bill'];
+  B.pcs.forEach(P=>P.rows.forEach(r=>out.push([r.paycheck,r.group,r.category,r.owner,bd2(r.amount),r.split?'yes':'no'].map(q).join(','))));
+  return out;
+}
+// ── Minimal PDF writer: PDF 1.4, standard Helvetica / Helvetica-Bold (WinAnsi), text + lines + filled rects ──
+const PDF_W_REG=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const PDF_W_BOLD=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const PDF_UNI={0x2013:0x96,0x2014:0x97,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2026:0x85,0x20AC:0x80,0x2122:0x99,0x00A0:0x20,0x2192:0x3E,0x21C4:0x3C3E,0x2713:0x76,0x2212:0x2D};
+function pdfBytes(s){ // returns array of WinAnsi byte codes
+  const out=[];
+  for(const ch of String(s??'')){
+    const c=ch.codePointAt(0);
+    if(c>=32&&c<=126)out.push(c);
+    else if(c>=160&&c<=255)out.push(c);
+    else if(PDF_UNI[c]!==undefined){const v=PDF_UNI[c];if(c===0x2192)out.push(0x2D,0x3E);else if(c===0x21C4)out.push(0x3C,0x2D,0x3E);else if(c===0x2713)out.push(0x76);else out.push(v);}
+    else{const d=ch.normalize('NFKD').replace(/[\u0300-\u036f]/g,'');let okd=d.length&&[...d].every(x=>x.codePointAt(0)>=32&&x.codePointAt(0)<=126);
+      if(okd)for(const x of d)out.push(x.codePointAt(0));else out.push(0x3F);}
+  }
+  return out;
+}
+function pdfWidth(s,size,bold){const W=bold?PDF_W_BOLD:PDF_W_REG;let w=0;for(const b of pdfBytes(s))w+=(b>=32&&b<=126)?W[b-32]:556;return w*size/1000;}
+function pdfStr(s){let o='';for(const b of pdfBytes(s)){if(b===0x28||b===0x29||b===0x5C)o+='\\';if(b<32||b>126)o+='\\'+b.toString(8).padStart(3,'0');else o+=String.fromCharCode(b);}return '('+o+')';}
+function pdfWrap(s,width,size,bold){
+  const words=String(s??'').split(/\s+/).filter(Boolean);const lines=[];let cur='';
+  const pushLong=w=>{ // hard-break a single word wider than the column
+    let part='';for(const ch of w){if(pdfWidth(part+ch,size,bold)>width&&part){lines.push(part);part='';}part+=ch;}return part;};
+  for(const w of words){
+    const t=cur?cur+' '+w:w;
+    if(pdfWidth(t,size,bold)<=width){cur=t;continue;}
+    if(cur)lines.push(cur);
+    cur=pdfWidth(w,size,bold)>width?pushLong(w):w;
+  }
+  if(cur||!lines.length)lines.push(cur);
+  return lines;
+}
+function pdfBuild(pages,info){
+  // pages: array of content-stream strings (latin1-safe operators)
+  const objs=[];const add=s=>{objs.push(s);return objs.length;};
+  const cat=add(''),pgs=add('');
+  const f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const f3=add('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>');
+  const kids=[];
+  pages.forEach(c=>{
+    const cid=add('<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream');
+    const pid=add('<< /Type /Page /Parent '+pgs+' 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 '+f1+' 0 R /F2 '+f2+' 0 R /F3 '+f3+' 0 R >> >> /Contents '+cid+' 0 R >>');
+    kids.push(pid+' 0 R');
+  });
+  objs[cat-1]='<< /Type /Catalog /Pages '+pgs+' 0 R >>';
+  objs[pgs-1]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
+  const iid=add('<< /Title '+pdfStr(info.title)+' /Creator '+pdfStr('Budget Dashboard v6.3')+' /Producer '+pdfStr('Budget Dashboard v6.3')+' >>');
+  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const offs=[];
+  objs.forEach((o,i)=>{offs.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
+  const xr=out.length;
+  out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+offs.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+  out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+cat+' 0 R /Info '+iid+' 0 R >>\nstartxref\n'+xr+'\n%%EOF\n';
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&0xff;return u;
+}
+// Lay out the breakdown into pages. Letter portrait, 40 pt margins.
+function ynabBreakdownPDF(B){
+  const ML=40,MR=572,TOP=752,BOT=52,PW=612;
+  const pages=[];let ops=[],y=TOP;
+  const n=(x)=>Math.round(x*100)/100;
+  const rgb=(hex)=>{const v=parseInt(hex.slice(1),16);return [((v>>16)&255)/255,((v>>8)&255)/255,(v&255)/255].map(n).join(' ');};
+  const text=(x,yy,s,size=9,bold=false,color='#111111',font)=>{ops.push('BT /'+(font||(bold?'F2':'F1'))+' '+size+' Tf '+rgb(color)+' rg '+n(x)+' '+n(yy)+' Td '+pdfStr(s)+' Tj ET');};
+  const right=(xr,yy,s,size=9,bold=false,color='#111111')=>text(xr-pdfWidth(s,size,bold),yy,s,size,bold,color);
+  const rect=(x,yy,w,h,color)=>{ops.push(rgb(color)+' rg '+n(x)+' '+n(yy)+' '+n(w)+' '+n(h)+' re f');};
+  const line=(x1,y1,x2,y2,color='#cccccc',w=0.5)=>{ops.push(rgb(color)+' RG '+w+' w '+n(x1)+' '+n(y1)+' m '+n(x2)+' '+n(y2)+' l S');};
+  const newPage=()=>{if(ops.length)pages.push(ops);ops=[];y=TOP;};
+  const need=(h)=>{if(y-h<BOT){newPage();return true;}return false;};
+  // columns
+  const C={g:ML+4,c:ML+164,o:ML+364,a:MR-4};
+  const WG=154,WC=194,WO=84;
+  const colHead=()=>{
+    rect(ML,y-14,MR-ML,18,'#e8edf5');
+    text(C.g,y-9,'Category Group',8,true,'#1e2a44');text(C.c,y-9,'Category',8,true,'#1e2a44');text(C.o,y-9,'Owner',8,true,'#1e2a44');
+    right(C.a,y-9,'Amount to assign',8,true,'#1e2a44');y-=20;
+  };
+  // ── Title & header ──
+  rect(0,792-34,PW,34,'#0b1f3f');
+  text(ML,792-22,'YNAB Paycheck Breakdown',15,true,'#ffffff');
+  right(MR,792-21,B.month,12,true,'#f2c14e');
+  y=792-52;
+  text(ML,y,'Household: '+B.p1+' & '+B.p2,10,true);right(MR,y,'Month key '+B.key+'  =  '+B.ym,8,false,'#555555');y-=15;
+  pdfWrap('Paycheck 1: '+bdMoney(B.pcs[0].amount)+'      Paycheck 2: '+bdMoney(B.pcs[1].amount)+'      Monthly income: '+bdMoney(B.income)+(B.carry?'      Carry-over from '+B.carryFrom+': '+bdMoney(B.carry)+' (added to Paycheck 1)':''),MR-ML,9.5,false).forEach(l=>{text(ML,y,l,9.5);y-=12;});y+=4;
+  line(ML,y,MR,y,'#0b1f3f',1);y-=18;
+  // ── Instructions ──
+  const ins=ynabInstructions(B);
+  const wrapped=ins.slice(1).map(l=>pdfWrap(l,MR-ML-16,8.5,false));
+  const boxH=18+wrapped.reduce((s,w)=>s+w.length*11+2,0)+4;
+  rect(ML,y-boxH+12,MR-ML,boxH,'#fff8e6');rect(ML,y-boxH+12,3,boxH,'#d4a017');
+  text(ML+10,y,ins[0],9,true,'#5a4300');y-=14;
+  wrapped.forEach(w=>{w.forEach(l=>{text(ML+10,y,l,8.5);y-=11;});y-=2;});
+  y-=14;
+  // ── Summary table ──
+  text(ML,y,'Summary',11,true,'#0b1f3f');y-=6;line(ML,y,MR,y,'#0b1f3f',0.8);y-=16;
+  const XR=[ML+250,ML+350,ML+445];
+  rect(ML,y-4,MR-ML,16,'#e8edf5');
+  text(ML+4,y,'',8,true);
+  ['Paycheck amount','Assigned','Left'].forEach((h,k)=>right(XR[k],y,h,8,true,'#1e2a44'));
+  text(ML+455,y,'Status',8,true,'#1e2a44');
+  y-=16;
+  B.pcs.forEach(P=>{
+    text(ML+4,y,'Paycheck '+P.n+(P.carry?' (incl. carry-over '+bdMoney(P.carry)+')':''),9);
+    right(XR[0],y,bdMoney(P.available),9);right(XR[1],y,bdMoney(P.assigned),9);right(XR[2],y,bdMoney(P.left),9,true,P.left<-0.004?'#b00020':'#111111');
+    text(ML+455,y,P.left<-0.004?'OVER by '+bdMoney(-P.left):P.left>0.004?'Left unassigned':'Fully assigned',8.5,false,P.left<-0.004?'#b00020':'#333333');
+    y-=14;
+  });
+  const un=B.unassigned;
+  text(ML+4,y,'Whole month: '+bdMoney(B.income)+(B.carry?' + carry-over '+bdMoney(B.carry):'')+' available, '+bdMoney(B.assigned)+' assigned',9);
+  right(MR-4,y,(un<-0.004?'OVER-ASSIGNED by '+bdMoney(-un):un>0.004?'UNASSIGNED: '+bdMoney(un):'Every dollar assigned'),8.5,true,un<-0.004?'#b00020':un>0.004?'#8a5a00':'#1b6b3a');
+  y-=12;
+  if(B.carry){text(ML+4,y,'Carry-over: '+bdMoney(B.carry)+' left unassigned in '+B.carryFrom+' was carried into this month and counts toward Paycheck 1.',8,false,'#555555');y-=12;}
+  if(!B.reconciled){text(ML+4,y,'Warning: paycheck totals do not add up to the month total. Check split bills on the Health page.',8,true,'#b00020');y-=12;}
+  y-=12;
+  // ── Paycheck sections ──
+  B.pcs.forEach(P=>{
+    need(80);
+    rect(ML,y-6,MR-ML,20,'#0b1f3f');
+    text(ML+6,y,'PAYCHECK '+P.n+'  -  assign when Paycheck '+P.n+' arrives',11,true,'#ffffff');
+    right(MR-6,y,'Paycheck amount '+bdMoney(P.amount)+(P.carry?' + carry-over '+bdMoney(P.carry):''),9,true,'#f2c14e');
+    y-=26;
+    colHead();
+    if(!P.groups.length){text(C.g,y-4,'(No bills are assigned to this paycheck.)',9,false,'#555555');y-=18;}
+    P.groups.forEach(G=>{
+      const gl=pdfWrap(G.label,WG,8.5,true);
+      need(Math.max(gl.length,1)*11+30);
+      G.rows.forEach((r,ix)=>{
+        const cl=pdfWrap(r.category+(r.split?' (split half)':''),WC,8.5,false);
+        const ol=pdfWrap(r.owner,WO,8.5,false);
+        const gLines=ix===0?gl:[];
+        const h=Math.max(cl.length,ol.length,gLines.length,1)*11+3;
+        if(need(h+16)){ // continued on next page: repeat section + column headers + group name
+          text(ML,y,'PAYCHECK '+P.n+' (continued)',10,true,'#0b1f3f');y-=16;colHead();
+          if(ix!==0){pdfWrap(G.label+' (continued)',WG,8.5,true).forEach((l,k)=>text(C.g,y-k*11,l,8.5,true,'#1e2a44'));}
+        }
+        if(ix===0){rect(ML,y-h+9,MR-ML,h,'#f4f6fa');gLines.forEach((l,k)=>text(C.g,y-k*11,l,8.5,true,'#1e2a44'));}
+        cl.forEach((l,k)=>text(C.c,y-k*11,l,8.5,false,r.split?'#1d4ed8':'#111111'));
+        ol.forEach((l,k)=>text(C.o,y-k*11,l,8.5,false,'#333333'));
+        right(C.a,y,bd2(r.amount),8.5);
+        y-=h;line(ML,y+8,MR,y+8,'#e3e3e3',0.4);
+      });
+      need(16);
+      text(C.c,y,'Subtotal '+G.label,8.5,true,'#1e2a44');right(C.a,y,bd2(G.subtotal),8.5,true,'#1e2a44');
+      y-=6;line(ML,y+0,MR,y,'#bbbbbb',0.5);y-=16;
+    });
+    // totals
+    need(64);
+    line(ML,y+8,MR,y+8,'#0b1f3f',1);
+    text(C.c,y-4,'TOTAL ASSIGNED FROM PAYCHECK '+P.n,9.5,true);right(C.a,y-4,bd2(P.assigned),9.5,true);y-=17;
+    text(C.c,y-4,'Paycheck '+P.n+' amount',9);right(C.a,y-4,bd2(P.amount),9);y-=14;
+    if(P.carry){text(C.c,y-4,'+ Carry-over from '+B.carryFrom,9);right(C.a,y-4,bd2(P.carry),9);y-=14;}
+    text(C.c,y-4,'- Total assigned from Paycheck '+P.n,9);right(C.a,y-4,bd2(P.assigned),9);y-=14;
+    const over=P.left<-0.004;
+    text(C.c,y-4,over?'OVER-ASSIGNED ON PAYCHECK '+P.n:'LEFT ON PAYCHECK '+P.n+(P.left>0.004?' (unassigned - leave in Ready to Assign)':''),9.5,true,over?'#b00020':'#1b6b3a');
+    right(C.a,y-4,bd2(over?-P.left:P.left),9.5,true,over?'#b00020':'#1b6b3a');
+    y-=30;
+  });
+  // month-level unassigned
+  need(30);
+  text(ML,y,(un<-0.004?'MONTH OVER-ASSIGNED: '+bdMoney(-un):'MONTH UNASSIGNED: '+bdMoney(un))+'   (available '+bdMoney(r2(B.income+B.carry))+' - assigned '+bdMoney(B.assigned)+'; equals Left on Paycheck 1 + Left on Paycheck 2)',8.5,true,un>0.004?'#8a5a00':'#333333');
+  y-=26;
+  // ── Appendix ──
+  const cw=(t)=>pdfBytes(t).length*0.6*7.5;
+  const cwrap=(t)=>{const out=[];let cur='';for(const ch of t){if(cw(cur+ch)>MR-ML&&cur){out.push(cur);cur='';}cur+=ch;}out.push(cur);return out;};
+  const app=ynabAppendixLines(B);
+  need(40);
+  text(ML,y,'Appendix: machine-readable rows (CSV)',11,true,'#0b1f3f');y-=14;
+  app.forEach((l,ix)=>{
+    const ls=cwrap(l);
+    if(need(ls.length*9.5+2)&&ix!==0){text(ML,y,'Appendix (continued)',9,true,'#0b1f3f');y-=12;}
+    ls.forEach((s,k)=>{ops.push('BT /F3 7.5 Tf 0.1 0.1 0.1 rg '+n(ML)+' '+n(y)+' Td '+pdfStr(s).replace(/^\(/,'(')+' Tj ET');y-=9.5;});
+  });
+  pages.push(ops);
+  // footers
+  const total=pages.length;
+  const withFoot=pages.map((p,i)=>{
+    const f=[];const save=ops;ops=f;
+    line(ML,40,MR,40,'#cccccc',0.5);
+    text(ML,28,'YNAB Paycheck Breakdown - '+B.month+' - '+B.p1+' & '+B.p2,7.5,false,'#666666');
+    right(MR,28,'Page '+(i+1)+' of '+total,7.5,false,'#666666');
+    ops=save;return p.concat(f).join('\n');
+  });
+  return pdfBuild(withFoot,{title:'YNAB Paycheck Breakdown - '+B.month});
+}
+const ynabFileBase=()=>'ynab-paycheck-breakdown-'+(()=>{const p=parseKey(S.cur);return p.y+'-'+String(p.m+1).padStart(2,'0');})();
+function downloadBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
+function exportYnabPDF(m){if(!m)return;const B=ynabBreakdown(m,S.cur);downloadBlob(ynabFileBase()+'.pdf',new Blob([ynabBreakdownPDF(B)],{type:'application/pdf'}));toast('PDF downloaded: '+ynabFileBase()+'.pdf','ok');}
+function exportYnabCSV(m){if(!m)return;const B=ynabBreakdown(m,S.cur);download(ynabFileBase()+'.csv',ynabBreakdownCSV(B),'text/csv;charset=utf-8');toast('CSV downloaded: '+ynabFileBase()+'.csv','ok');}
+const ynabExportBar=(where)=>'<div class="row ynab-exp" id="ynabExp-'+where+'" style="gap:8px;flex-wrap:wrap;margin:10px 0"><span class="muted" style="font-size:12px">YNAB paycheck breakdown for this month:</span><button class="btn sm" data-act="ynabpdf" title="Download the paycheck breakdown as a PDF to give to ChatGPT / YNAB">&#11015; Download PDF</button><button class="btn sm" data-act="ynabcsv" title="Download the same rows as CSV">&#11015; Download CSV</button></div>';
+
 // ═══ EXPORTS ═══
 function doCSV(m){
   if(!m)return;const t=monthTotals(m);
@@ -1152,10 +1419,12 @@ function ynabGuide(m){
     b.groups.forEach(g=>{rows+=`<tr style="background:#f6f6f6"><td colspan="2" style="padding:6px 12px 6px 22px;font-weight:700">📁 [${esc(b.id[0].toUpperCase())}] ${esc(g.label)}</td><td style="text-align:right;font-weight:700;padding:6px 10px">${money(g.items.reduce((s,i)=>s+i.amt,0))}</td><td></td></tr>`;
       g.items.forEach(i=>{n++;const ty=gt(i.label);rows+=`<tr><td style="padding:4px 6px 4px 34px;width:28px"><input type="checkbox" aria-label="Created ${esc(i.label)}"></td><td>${esc(i.label)} <small style="color:#777">${esc(ownerName(m,i.owner))} · ${i.pc==='split'?'PC1 '+money(i.pc1amt)+' / PC2 '+money(i.pc2amt):'PC'+i.pc}</small></td><td style="text-align:right;padding:4px 10px">${money(i.amt)}</td><td style="text-align:center"><span style="font-size:10px;padding:2px 7px;border-radius:9px;background:${ty==='Monthly Bill'?'#dbeafe;color:#1d4ed8':'#dcfce7;color:#15803d'}">${ty}</span></td></tr>`;});});});
   const html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>YNAB Setup Guide — ${esc(keyLabel(S.cur))}</title><style>body{font-family:'Segoe UI',system-ui,sans-serif;color:#111;max-width:860px;margin:0 auto;padding:36px 40px;font-size:13px;line-height:1.55}h1{font-size:28px}h2{font-size:15px;border-bottom:2px solid #111;padding-bottom:6px;margin:26px 0 10px}table{width:100%;border-collapse:collapse}td,th{padding:5px 8px}.k{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.k div{border:1px solid #ddd;border-radius:8px;padding:10px}.k b{display:block;font-size:19px}.tip{background:#fffbeb;border-left:3px solid #f59e0b;padding:9px 12px;margin:10px 0}.pb{position:fixed;top:14px;right:14px;padding:9px 18px}@media print{.pb{display:none}}</style></head><body>
-  <button class="pb" onclick="print()">🖨 Print / Save PDF</button><h1>YNAB Setup Guide</h1><div style="color:#666">${esc(p1)} &amp; ${esc(p2)} household · ${esc(keyLabel(S.cur))} · ${n} categories</div>
+  <script>function ynabFromOpener(k){try{var o=window.opener;if(o&&!o.closed&&o.__ynabExport){o.__ynabExport[k]();return;}}catch(e){}alert('Please use the Download PDF / Download CSV buttons on the Paychecks screen of the budget app.');}<\/script>
+  <div class="pb"><button onclick="print()">🖨 Print</button> <button onclick="ynabFromOpener('pdf')">⬇ Download PDF</button> <button onclick="ynabFromOpener('csv')">⬇ Download CSV</button></div><h1>YNAB Setup Guide</h1><div style="color:#666">${esc(p1)} &amp; ${esc(p2)} household · ${esc(keyLabel(S.cur))} · ${n} categories</div>
   <div class="k"><div>Income<b>${money(m.income)}</b></div><div>Assigned<b>${money(t.assigned)}</b></div><div>Unassigned<b>${money(t.unassigned)}</b></div><div>Carry-over<b>${money(t.carry)}</b></div></div>
   <h2>1 · Income</h2><table border="1" style="border-color:#ddd"><tr><th>Paycheck</th><th>Amount</th><th>Items</th></tr><tr><td>Paycheck 1</td><td>${money(m.paycheck1)}</td><td>${money(t.pc1)}</td></tr><tr><td>Paycheck 2</td><td>${money(m.paycheck2)}</td><td>${money(t.pc2)}</td></tr><tr><td><b>Total</b></td><td><b>${money(m.income)}</b></td><td><b>${money(t.assigned)}</b></td></tr></table>
   <div class="tip">Add each paycheck as an inflow when it lands, then assign until “Ready to Assign” reads $0.00.${t.unassigned>0.004?' This plan leaves <b>'+money(t.unassigned)+'</b> unassigned — decide where it goes.':''}</div>
+  <h2>Paycheck breakdown for ChatGPT / YNAB</h2><p><b>Download PDF</b> or <b>Download CSV</b> (top right) saves this month's paycheck-by-paycheck assignment list: for each paycheck, every category with the exact amount to assign from Ready to Assign, group subtotals, totals and what is left. Give that file to the AI.</p>
   <h2>2 · Category groups &amp; categories</h2><p>Create each 📁 as a Category Group (prefix [N]/[S]/[W] keeps Needs/Savings/Wants sorted), then each row as a Category with the monthly target shown.</p><table><thead><tr style="background:#111;color:#fff"><th></th><th style="text-align:left">Name</th><th style="text-align:right">Monthly target</th><th>Goal type</th></tr></thead><tbody>${rows}</tbody></table>
   <h2>3 · Goals</h2><p><b>Monthly Bill</b> for fixed charges (rent, loans, subscriptions); <b>Spending Goal</b> for variable spending (gas, groceries, dining). Use a <b>Savings Balance</b> goal for aggressive debt payoff.</p>
   <h2>4 · Connect accounts</h2><p>Accounts → Add Account for each checking, savings and credit card (both partners) so shared spending is visible in one budget.</p>
@@ -1175,7 +1444,8 @@ let tT;function toast(msg,cls=''){const t=$('toast');t.textContent=msg;t.classNa
   catch(e){document.querySelector('.lbody').insertAdjacentHTML('afterbegin','<div class="err">Browser storage unavailable: '+esc(e.message)+'</div>');}
 })();
 // Test hook: pure functions only (no keys, no data access).
-window.__budgetTest={setItemPc,suggestBalance,pcLoads,moveItem,normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel};
+window.__ynabExport={pdf:()=>exportYnabPDF(M()),csv:()=>exportYnabCSV(M())};
+window.__budgetTest={setItemPc,suggestBalance,pcLoads,moveItem,normalizeMonth,monthTotals,healthIssues,rolloverMonth,prevExisting,keyLabel,M,ynabBreakdown,ynabBreakdownCSV,ynabBreakdownPDF,pcLoads};
 // ═══ DRAG & DROP (Pointer Events: mouse, pen and touch) ═══
 // Drag a bill by its ⠿ handle onto: another position in a partner column, another partner's column (changes owner),
 // another category's column, or a bucket in the sidebar / bottom bar (moves to that bucket's first category, same owner).

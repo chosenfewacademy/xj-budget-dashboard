@@ -1,5 +1,13 @@
 # Changelog
 
+## v6.3.0 — 2026-12-12
+### YNAB paycheck breakdown export
+- **Download PDF** and **Download CSV** buttons on the Paychecks screen, in the YNAB setup guide window, and in ☰ Menu. They export the selected month as `ynab-paycheck-breakdown-YYYY-MM.pdf` / `.csv`.
+- The PDF has a header (month, partners, paycheck amounts, carry-over), an instruction block for an AI assistant connected to YNAB, and a summary. It then has one section per paycheck, with a table grouped by YNAB category group: Category Group | Category | Owner | Amount to assign. Split bills show only that paycheck's half in each section. Each group has a subtotal, and each paycheck shows its total assigned and what is left (or how much it is over). The month's unassigned amount is labeled, and an appendix repeats the rows as CSV lines.
+- The CSV has one `assign` row per paycheck and category, plus subtotal, paycheck and month total rows, with notes for split bills and repeated category names.
+- The PDF is written by a small built-in PDF writer (Helvetica/Helvetica-Bold/Courier, WinAnsi). It handles multiple pages, repeated headers on continued pages, wrapped long names and page numbers. No libraries, no network; works from `file://` and GitHub Pages.
+- New tests: `tests/export.js`.
+
 ## v6.2.0 — 2026-10-20
 ### Paycheck balancing (Paychecks screen)
 - **⇄ flip button** on every bill moves it to the other paycheck in one tap. **÷** splits a single bill 50/50; on a split bill, **⤓n** puts the whole bill on that paycheck.

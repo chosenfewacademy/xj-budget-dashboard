@@ -34,7 +34,7 @@ A single-file household budget app for two partners. Plain HTML, CSS and JS: **n
 - **Allocation framework** with presets (75·15·10, 50·30·20 …), live dollar targets and bucket-vs-target bars.
 - **Data health page.** Flags true duplicates, same-name per-partner pairs, split mismatches, paychecks ≠ income and allocation ≠ 100%. It also lists every repair made automatically at import.
 - **Month rollover with optional carry-over** (see below).
-- **Exports:** YNAB setup guide (printable), CSV, unencrypted JSON backup, encrypted data file.
+- **Exports:** YNAB setup guide (printable), **YNAB paycheck breakdown as PDF or CSV** (see below), CSV, unencrypted JSON backup, encrypted data file.
 - **Multi-user local login.** Each user has a 4–8 digit passcode and an **AES-GCM encrypted** data file.
 - **Lock** button, Ctrl+L, and auto-lock after 5/15/30/60 minutes of inactivity (default 15).
 - **Responsive.** On screens under 860 px the sidebar becomes a bottom tab bar and tables stack. Inputs are labelled and keyboard-operable, contrast meets AA, and status messages are announced through `aria-live`.
@@ -61,6 +61,22 @@ The app still works:
 - Data is auto-saved, **encrypted**, in the browser's IndexedDB. The status reads "Saved in browser".
 - Use **Menu → Download encrypted data file** to keep a copy on disk. To restore it, use **Import / open file**.
 - Clearing site data or browser storage deletes the browser copy, so download the file regularly.
+
+## YNAB paycheck breakdown (PDF / CSV)
+For handing to an AI assistant such as ChatGPT connected to YNAB, so it can assign money from Ready to Assign one paycheck at a time.
+- **Where:** **Download PDF** and **Download CSV** buttons are on the **Paychecks** screen, in the **YNAB setup guide** window (top right), and in **☰ Menu**. They export the month currently selected.
+- **File names:** `ynab-paycheck-breakdown-YYYY-MM.pdf` / `.csv`, e.g. `…-2026-10.pdf` for October 2026.
+- **PDF contents:**
+  - a header with the month, both partner names and each paycheck amount (plus any carry-over);
+  - an instruction block for the AI: when Paycheck N arrives in YNAB as Ready to Assign, assign these exact amounts to these categories; category names match YNAB exactly; do not assign more than the paycheck amount;
+  - a summary table: for each paycheck, its amount, assigned total, left over and status;
+  - one section per paycheck, Paycheck 1 then Paycheck 2. Each is a table grouped by YNAB category group (named `[N]`/`[S]`/`[W]` + group, as in the setup guide), with the columns Category Group | Category | Owner | Amount to assign. A bill split across both paychecks appears in both sections, marked "(split half)", with only that paycheck's half;
+  - a subtotal per group, the total assigned from the paycheck, the paycheck amount, and **LEFT ON PAYCHECK N** (or how much it is over);
+  - the month's unassigned (or over-assigned) amount, and carry-over when present;
+  - an appendix with the same rows as plain CSV lines.
+- If the same category name appears more than once in a group (e.g. one copy per partner), the Owner column and a CSV note tell them apart.
+- **CSV columns:** `row_type, month, paycheck, category_group, category, owner, amount_to_assign, split_bill, monthly_amount, note`. `row_type` is `assign` for category rows, plus `group_subtotal`, `paycheck_amount`, `carry_over`, `paycheck_assigned`, `paycheck_left`/`paycheck_over`, and the month totals (`month_income`, `month_carry_over`, `month_assigned`, `month_unassigned`).
+- The PDF is generated in the browser by a small built-in writer (standard Helvetica fonts). It works offline from `file://` and on GitHub Pages, with no libraries and no network. The guide's old **Print** button is still there.
 
 ## Month rollover
 - Use ‹ › to move between months. The app opens on the current calendar month.
@@ -134,5 +150,7 @@ The exported backup also contains `accounts` (without PIN hashes) and `budgets: 
 - `open.js` opens an encrypted file in a fresh browser profile.
 - `pc.js` covers paycheck balancing: moving bills with the ⇄ button, mouse drag and touch drag; the bucket pages updating; live totals and remaining; split, editing a half and dropping a split; tick handling; Suggest balance as preview then apply; persistence.
 - `dnd.js` covers the partner columns and drag and drop: desktop mouse (reorder, partner → partner, category → category, drop on a sidebar bucket, Esc cancel, add-in-column, keyboard fallback, persistence after lock/unlock) and touch on a 390 px phone via CDP touch events.
+
+- `export.js` covers the v6.3 YNAB paycheck breakdown export: PDF download and validity (checked with `pdftotext`/`pdfinfo`), totals and leftovers matching the Paychecks screen, split halves, July same-name per-partner items, carry-over, a 12-page case with long names, CSV contents matching the PDF, the buttons in the guide window and Menu, and the phone layout.
 
 The tests need `npm i playwright-core` in a scratch folder. The app itself needs nothing installed.
